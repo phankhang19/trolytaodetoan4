@@ -2,7 +2,7 @@
 import { isSocialConversationTurn } from '@/lib/conversation-machine';
 import { generateExamDocxBytesAsync } from '@/lib/docx-export';
 import { validateExamForExport } from '@/lib/exam-rules';
-import { apiFetch } from '@/lib/api-url';
+import { apiFetch, isBackendConnectionError } from '@/lib/api-url';
 import { bankApiPath, bankFetch } from '@/lib/bank-api-path';
 import { newGuestId } from '@/lib/guest-session';
 import {
@@ -1361,6 +1361,8 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
 
       const previousMatrix = latestApprovedMatrix || [...messages].reverse().find(m=>m.interactiveMatrix?.length)?.interactiveMatrix;
       const transition = advanceConversationStep(currentConfig, activeStep, trimmed, teacherProfile, previousMatrix);
+      let matrixVerificationStatus: 'v6_verified' | 'local_unverified_v6' | undefined;
+      let matrixVerificationNote: string | undefined;
       if (transition.interactiveMatrix?.length && !transition.startNewExamRequested && transition.detectedIntent !== 'general_qa') {
         const controller = new AbortController();
         planAbortControllerRef.current = controller;
@@ -1388,6 +1390,7 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
           }
           transition.interactiveMatrix = verifiedMatrix;
           transition.updatedConfig = {...normalizeExamConfig(plan.config, transition.updatedConfig),approvedMatrixHash:undefined,approvedMatrixVersion:undefined,approvedAt:undefined,approvedByUid:undefined};
+          matrixVerificationStatus = 'v6_verified';
           transition.replyText = (plan.repairedDraft ? 'Em đã tự điều chỉnh ma trận nháp để phù hợp với cấu hình của Thầy/Cô. ' : '') + 'Đã lập và kiểm tra bảng ma trận, bảng đặc tả bằng ngân hàng V6. Thầy/Cô xem lại trước khi phê duyệt.' + (plan.warnings?.length ? '\n\n'+plan.warnings.join('\n') : '');
         } catch (error) {
           if (isAbortError(error) || turnSeq !== planRequestSeqRef.current || controller.signal.aborted) {
@@ -1396,11 +1399,34 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
             setProgressState(null);
             return;
           }
-          transition.interactiveMatrix = undefined;
-          transition.nextStep = 'config_confirmation';
-          transition.showConfigSummary = true;
-          transition.quickReplies = ['Lập ma trận', 'Chỉnh sửa thông tin cấu hình'];
-          transition.replyText = 'Chưa lập được ma trận đã kiểm định: '+(error instanceof Error ? error.message : 'Kiểm tra kết nối máy chủ.')+' Hệ thống giữ nguyên yêu cầu và không dùng ma trận gợi ý cũ.';
+          if (isBackendConnectionError(error)) {
+            const candidateMatrix =
+              transition.interactiveMatrix &&
+              validateMatrix(transition.interactiveMatrix, transition.updatedConfig).isValid
+                ? transition.interactiveMatrix
+                : generateInitialMatrixDraft(transition.updatedConfig, {
+                    variationSeed: Date.now()
+                  });
+            transition.interactiveMatrix = candidateMatrix;
+            transition.nextStep = 'matrix_draft';
+            transition.showConfigSummary = false;
+            transition.quickReplies = undefined;
+            matrixVerificationStatus = 'local_unverified_v6';
+            matrixVerificationNote =
+              error instanceof Error
+                ? error.message
+                : 'Chưa kết nối được với máy chủ ngân hàng câu hỏi V6.';
+            transition.replyText =
+              'Đã lập bảng ma trận và bảng đặc tả nháp theo chuẩn CT GDPT 2018 & Thông tư 27/2020.\n\n⚠️ **Trạng thái kiểm định**: Chưa kiểm tra với ngân hàng câu hỏi V6 trên máy chủ – Cần giáo viên xác nhận (' +
+              matrixVerificationNote +
+              '). Thầy/Cô có thể rà soát, chỉnh sửa bảng bên dưới, kết nối địa chỉ máy chủ V6 (HTTPS) hoặc bấm **Xác nhận ma trận** để tạo bản nháp đề.';
+          } else {
+            transition.interactiveMatrix = undefined;
+            transition.nextStep = 'config_confirmation';
+            transition.showConfigSummary = true;
+            transition.quickReplies = ['Lập ma trận', 'Chỉnh sửa thông tin cấu hình'];
+            transition.replyText = 'Chưa lập được ma trận đã kiểm định: '+(error instanceof Error ? error.message : 'Kiểm tra kết nối máy chủ.')+' Hệ thống giữ nguyên yêu cầu và không dùng ma trận gợi ý cũ.';
+          }
         } finally {
           if (planAbortControllerRef.current === controller) {
             planAbortControllerRef.current = null;
@@ -1486,7 +1512,9 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         customWidget: transition.customWidget,
         configSummary: transition.showConfigSummary ? transition.updatedConfig : undefined,
         interactiveMatrix: transition.interactiveMatrix,
-        matrixApproved: false
+        matrixApproved: false,
+        matrixVerificationStatus,
+        matrixVerificationNote
       };
 
       const nextHistory = [...updatedWithAnswer, userMsg, newAssistantMsg];
@@ -1782,6 +1810,8 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         data.reply ||
         'Em đã ghi nhận yêu cầu của Thầy/Cô. Thầy/Cô có thể tiếp tục chọn cấu hình hoặc xác nhận ma trận nhé!'
       ).replace(/Mascos AI/g, 'Trợ lý tạo đề Toán 4');
+      let chatMatrixVerificationStatus: 'v6_verified' | 'local_unverified_v6' | undefined;
+      let chatMatrixVerificationNote: string | undefined;
       if (data.interactiveMatrix?.length) {
         planAbortControllerRef.current?.abort();
         const chatPlanSeq = ++planRequestSeqRef.current;
@@ -1803,15 +1833,34 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
           }
           data.interactiveMatrix = plan.matrix;
           normalizedSummary = normalizeExamConfig(plan.config, normalizedSummary || currentConfig);
+          chatMatrixVerificationStatus = 'v6_verified';
           finalReplyText = 'Đã lập ma trận từ ngân hàng V6 theo cấu hình đã ghi nhận. Thầy/Cô kiểm tra và phê duyệt trước khi sinh đề.';
         } catch (error) {
           if (isAbortError(error) || chatPlanSeq !== planRequestSeqRef.current || controller.signal.aborted) {
             return;
           }
-          data.interactiveMatrix = undefined;
-          normalizedSummary = normalizedSummary || currentConfig;
-          data.quickReplies = ['Lập ma trận', 'Chỉnh sửa thông tin cấu hình'];
-          finalReplyText = 'Chưa lập được ma trận V6: '+(error instanceof Error?error.message:'Kiểm tra kết nối.')+' Không sử dụng ma trận gợi ý chưa kiểm định.';
+          if (isBackendConnectionError(error)) {
+            const targetCfg = normalizedSummary || currentConfig;
+            data.interactiveMatrix = generateInitialMatrixDraft(targetCfg, {
+              variationSeed: Date.now()
+            });
+            normalizedSummary = targetCfg;
+            data.quickReplies = [];
+            chatMatrixVerificationStatus = 'local_unverified_v6';
+            chatMatrixVerificationNote =
+              error instanceof Error
+                ? error.message
+                : 'Chưa kết nối được với máy chủ ngân hàng câu hỏi V6.';
+            finalReplyText =
+              'Đã lập ma trận nháp theo chuẩn CT GDPT 2018 & Thông tư 27/2020.\n\n⚠️ **Trạng thái kiểm định**: Chưa kiểm tra với ngân hàng câu hỏi V6 trên máy chủ – Cần giáo viên xác nhận (' +
+              chatMatrixVerificationNote +
+              '). Thầy/Cô có thể kiểm tra, chỉnh sửa trực tiếp hoặc bấm **Xác nhận ma trận** để tạo bản nháp đề.';
+          } else {
+            data.interactiveMatrix = undefined;
+            normalizedSummary = normalizedSummary || currentConfig;
+            data.quickReplies = ['Lập ma trận', 'Chỉnh sửa thông tin cấu hình'];
+            finalReplyText = 'Chưa lập được ma trận V6: '+(error instanceof Error?error.message:'Kiểm tra kết nối.')+' Không sử dụng ma trận gợi ý chưa kiểm định.';
+          }
         } finally {
           if (planAbortControllerRef.current === controller) {
             planAbortControllerRef.current = null;
@@ -1836,7 +1885,9 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         quickReplies: data.quickReplies || [],
         step: nextStepForChat,
         configSummary: normalizedSummary,
-        interactiveMatrix: data.interactiveMatrix
+        interactiveMatrix: data.interactiveMatrix,
+        matrixVerificationStatus: chatMatrixVerificationStatus,
+        matrixVerificationNote: chatMatrixVerificationNote
       };
 
       const nextConfigForSave = normalizedSummary || currentConfig;
@@ -2219,6 +2270,7 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
       return;
     }
 
+    let localDraftModeReason: string | null = null;
     if (!options?.useSampleData) {
       try {
         const plan = await requestV6Plan(currentConfig, await getIdToken(), {
@@ -2229,16 +2281,37 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         });
         if (plan.repairedDraft) {
           const cfg={...normalizeExamConfig(plan.config,currentConfig),approvedMatrixHash:undefined,approvedMatrixVersion:undefined,approvedAt:undefined,approvedByUid:undefined};
-          const message:ChatMessage={id:createMessageId('v6-repaired-draft'),sender:'assistant',content:'Em đã tự lập lại ma trận nháp theo cấu hình của Thầy/Cô. Ma trận mới đã qua kiểm định; Thầy/Cô xem lại và phê duyệt phương án này để sinh đề.',timestamp:new Date().toISOString(),step:'matrix_draft',interactiveMatrix:plan.matrix,matrixApproved:false};
+          const message:ChatMessage={id:createMessageId('v6-repaired-draft'),sender:'assistant',content:'Em đã tự lập lại ma trận nháp theo cấu hình của Thầy/Cô. Ma trận mới đã qua kiểm định; Thầy/Cô xem lại và phê duyệt phương án này để sinh đề.',timestamp:new Date().toISOString(),step:'matrix_draft',interactiveMatrix:plan.matrix,matrixApproved:false,matrixVerificationStatus:'v6_verified'};
           const updatedMessages=[...messages.map(m=>m.interactiveMatrix?{...m,matrixApproved:false}:m),message];
           setCurrentConfig(cfg);setCurrentStep('matrix_draft');setMessages(updatedMessages);
           void persistConversationTurn(cfg,'matrix_draft',updatedMessages,plan.matrix);
           return;
         }
       } catch (error) {
-        setProgressState(null);
-        setMessages(prev=>[...prev,{id:createMessageId('v6-preflight'),sender:'assistant',content:`Chưa thể phê duyệt: ${error instanceof Error?error.message:'Không kết nối được V6.'} Ma trận hiện tại được giữ nguyên. Thầy/Cô có thể chọn Lập ma trận để xây dựng lại từ cấu hình.`,timestamp:new Date().toISOString(),step:'matrix_draft',quickReplies:['Lập ma trận']}]);
-        return;
+        if (isBackendConnectionError(error)) {
+          if (!validationCheck.isValid) {
+            setProgressState(null);
+            const invalidMsg: ChatMessage = {
+              id: createMessageId('matrix-invalid-local'),
+              sender: 'assistant',
+              content: `⚠️ **Ma trận chưa hợp lệ nên chưa thể tạo đề:**\n\n${validationCheck.errors
+                .map((e) => `- ${e.message}`)
+                .join('\n')}\n\nThầy/Cô vui lòng điều chỉnh các mục báo lỗi trong bảng ma trận trước khi xác nhận.`,
+              timestamp: new Date().toISOString(),
+              step: 'matrix_draft'
+            };
+            setMessages((prev) => [...prev, invalidMsg]);
+            return;
+          }
+          localDraftModeReason =
+            error instanceof Error
+              ? error.message
+              : 'Chưa kết nối được máy chủ ngân hàng V6.';
+        } else {
+          setProgressState(null);
+          setMessages(prev=>[...prev,{id:createMessageId('v6-preflight'),sender:'assistant',content:`Chưa thể phê duyệt: ${error instanceof Error?error.message:'Không kết nối được V6.'} Ma trận hiện tại được giữ nguyên. Thầy/Cô có thể chọn Lập ma trận để xây dựng lại từ cấu hình.`,timestamp:new Date().toISOString(),step:'matrix_draft',quickReplies:['Lập ma trận']}]);
+          return;
+        }
       }
     }
 
@@ -2283,7 +2356,13 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         .pop();
       return prev.map((m, idx) =>
         idx === lastMatrixIdx
-          ? { ...m, interactiveMatrix: approvedMatrix, matrixApproved: true }
+          ? {
+              ...m,
+              interactiveMatrix: approvedMatrix,
+              matrixApproved: true,
+              matrixVerificationStatus: localDraftModeReason ? 'local_unverified_v6' : 'v6_verified',
+              matrixVerificationNote: localDraftModeReason || undefined
+            }
           : m
       );
     });
@@ -2300,79 +2379,86 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         ? activeExam.examSequenceNumber
         : await allocateNextExamNumber();
 
-    try {
-      setProgressState('Đang tạo câu hỏi và minh họa theo ma trận...');
+    if (!localDraftModeReason) {
+      try {
+        setProgressState('Đang tạo câu hỏi và minh họa theo ma trận...');
 
-      const token = await getIdToken();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json', 'X-V6-Engine-Release':V6_ENGINE_RELEASE };
-      if (token) headers.Authorization = `Bearer ${token}`;
+        const token = await getIdToken();
+        const headers: Record<string, string> = { 'Content-Type': 'application/json', 'X-V6-Engine-Release':V6_ENGINE_RELEASE };
+        if (token) headers.Authorization = `Bearer ${token}`;
 
-      const historicalQuestions = recentExamHistory(allExams)
-        .filter((ex) => ex.id !== targetExamId)
-        .flatMap((ex) => [
-          ...(ex.questions || []).map((q) => ({
-            content: q.content,
-            topic: q.topic,
-            level: q.level,
-            type: q.type
-          })),
-          ...Object.values(ex.examCodes || {}).flatMap((v) =>
-            (v.questions || []).map((q) => ({
+        const historicalQuestions = recentExamHistory(allExams)
+          .filter((ex) => ex.id !== targetExamId)
+          .flatMap((ex) => [
+            ...(ex.questions || []).map((q) => ({
               content: q.content,
               topic: q.topic,
               level: q.level,
               type: q.type
-            }))
-          )
-        ]);
+            })),
+            ...Object.values(ex.examCodes || {}).flatMap((v) =>
+              (v.questions || []).map((q) => ({
+                content: q.content,
+                topic: q.topic,
+                level: q.level,
+                type: q.type
+              }))
+            )
+          ]);
 
-      const res = await bankFetch(bankApiPath(user?.uid, 'generate'), {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          examId: targetExamId,
-          examSequenceNumber: seqNum,
-          config: nextConfig,
-          approvedMatrix,
-          approvedMatrixVersion: approvedVersion,
-          approvedMatrixHash: approvedHash,
-          userId: userUid,
-          generationSeed,
-          excludeFingerprints: options?.useSampleData ? previousFingerprints : [],
-          historicalQuestions,
-          historyExams:recentExamHistory([...allExams,...(activeExam?[activeExam]:[])]).map(compactExamHistory),
-          personalQuestionBank: teacherProfile?.personalQuestionBank || [],
-          useSampleData: Boolean(options?.useSampleData)
-        })
-      });
+        const res = await bankFetch(bankApiPath(user?.uid, 'generate'), {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            examId: targetExamId,
+            examSequenceNumber: seqNum,
+            config: nextConfig,
+            approvedMatrix,
+            approvedMatrixVersion: approvedVersion,
+            approvedMatrixHash: approvedHash,
+            userId: userUid,
+            generationSeed,
+            excludeFingerprints: options?.useSampleData ? previousFingerprints : [],
+            historicalQuestions,
+            historyExams:recentExamHistory([...allExams,...(activeExam?[activeExam]:[])]).map(compactExamHistory),
+            personalQuestionBank: teacherProfile?.personalQuestionBank || [],
+            useSampleData: Boolean(options?.useSampleData)
+          })
+        });
 
-      const parsed = await parseV6JsonResponse<{
-        exam?: MathExam;
-        historyDuplicateWarning?: string;
-        error?: string;
-        message?: string;
-      }>(res);
-      const examPayload = parsed?.exam || (parsed as unknown as MathExam);
-      if (typeof parsed?.historyDuplicateWarning === 'string') {
-        historyDuplicateWarning = parsed.historyDuplicateWarning;
-      }
-      if (
-        examPayload &&
-        Array.isArray(examPayload.questions) &&
-        examPayload.questions.length > 0
-      ) {
-        if (!options?.useSampleData && !isCurrentV6Exam(examPayload)) {
-          v6GenerationError = 'Máy chủ chưa trả về đề V6 đúng phiên bản. Hãy khởi động lại ứng dụng và lập ma trận mới.';
+        const parsed = await parseV6JsonResponse<{
+          exam?: MathExam;
+          historyDuplicateWarning?: string;
+          error?: string;
+          message?: string;
+        }>(res);
+        const examPayload = parsed?.exam || (parsed as unknown as MathExam);
+        if (typeof parsed?.historyDuplicateWarning === 'string') {
+          historyDuplicateWarning = parsed.historyDuplicateWarning;
+        }
+        if (
+          examPayload &&
+          Array.isArray(examPayload.questions) &&
+          examPayload.questions.length > 0
+        ) {
+          if (!options?.useSampleData && !isCurrentV6Exam(examPayload)) {
+            v6GenerationError = 'Máy chủ chưa trả về đề V6 đúng phiên bản. Hãy khởi động lại ứng dụng và lập ma trận mới.';
+          } else {
+            generatedExam = examPayload as MathExam;
+          }
+        }
+      } catch (e) {
+        if (isBackendConnectionError(e)) {
+          localDraftModeReason =
+            e instanceof Error ? e.message : 'Chưa kết nối được máy chủ tạo đề V6.';
         } else {
-          generatedExam = examPayload as MathExam;
+          v6GenerationError = e instanceof Error ? e.message : 'Không nhận được kết quả hợp lệ từ máy chủ.';
+          console.warn('[chat-workspace] V6 generation request failed:', e);
         }
       }
-    } catch (e) {
-      v6GenerationError = e instanceof Error ? e.message : 'Không nhận được kết quả hợp lệ từ máy chủ.';
-      console.warn('[chat-workspace] V6 generation request failed:', e);
     }
 
-    if ((!generatedExam || !Array.isArray(generatedExam.questions) || generatedExam.questions.length === 0) && !options?.useSampleData) {
+    if ((!generatedExam || !Array.isArray(generatedExam.questions) || generatedExam.questions.length === 0) && !options?.useSampleData && !localDraftModeReason) {
       setIsThinking(false);setProgressState(null);setCurrentStep('matrix_draft');
       setMessages(prev=>[...prev.map(m=>m.interactiveMatrix?{...m,matrixApproved:false}:m),{id:createMessageId('v6-error'),sender:'assistant',content:`Chưa sinh được đề V6: ${v6GenerationError || 'Không nhận được kết quả hợp lệ từ máy chủ.'} Không thay thế bằng đề khác. Vui lòng kiểm tra đặc tả và duyệt lại.`,timestamp:new Date().toISOString(),step:'matrix_draft'}]);
       return;
@@ -2386,12 +2472,15 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         excludeFingerprints: previousFingerprints
       });
       const fallbackAudit = runComprehensiveExamAudit(fallbackExam);
+      const localUnverifiedNote = localDraftModeReason
+        ? `Chưa kiểm tra với ngân hàng V6 trên máy chủ (${localDraftModeReason}); đây là bản nháp cục bộ theo ma trận CT GDPT 2018, giáo viên cần rà soát kỹ trước khi sử dụng.`
+        : null;
       generatedExam = {
         ...fallbackExam,
         id: targetExamId,
         isSampleData: Boolean(options?.useSampleData),
         generationSource: 'bank_fallback',
-        workflowStatus: 'Đã tạo đề – Chờ giáo viên phê duyệt',
+        workflowStatus: localDraftModeReason ? 'Đề nháp' : 'Đã tạo đề – Chờ giáo viên phê duyệt',
         approvedMatrixVersion: approvedVersion,
         approvedMatrixHash: approvedHash,
         approvedAt: approvedTimestamp,
@@ -2399,6 +2488,10 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         qualityAudit: fallbackAudit,
         qualityCheck: {
           ...fallbackAudit,
+          ...(localDraftModeReason ? { isCurriculumAligned: 'Cần giáo viên xác nhận' } : {}),
+          notes: localUnverifiedNote
+            ? [localUnverifiedNote, ...(fallbackAudit.notes || [])]
+            : fallbackAudit.notes || [],
           lastCheckedAt: new Date().toISOString(),
           disclaimer: fallbackExam.disclaimer
         }
@@ -2412,7 +2505,7 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
     generatedExam.id = targetExamId;
     generatedExam.matrix = approvedMatrix;
     generatedExam.config = nextConfig;
-    generatedExam.workflowStatus = 'Đã tạo đề – Chờ giáo viên phê duyệt';
+    generatedExam.workflowStatus = localDraftModeReason ? 'Đề nháp' : 'Đã tạo đề – Chờ giáo viên phê duyệt';
 
     // Accumulate question fingerprints so subsequent "Tạo phiên bản khác" avoids duplicates
     const newFps = generatedExam.questions
@@ -2424,6 +2517,8 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
 
     const sourceBadge = generatedExam.isSampleData
       ? ' *(Đề dữ liệu mẫu chuẩn GDPT 2018)*'
+      : localDraftModeReason
+      ? ' *(Bản nháp cục bộ theo ma trận GDPT 2018 – Chưa kiểm tra ngân hàng V6 trên máy chủ)*'
       : ' *(Đề nháp từ ngân hàng – cần giáo viên thẩm định)*';
 
     const scopeSummaryText = `Bài ${nextConfig.startLessonId || 1}–${nextConfig.endLessonId || 17}`;
@@ -3994,6 +4089,61 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
                         isApproved={msg.matrixApproved}
                         isOldVersion={msg.id !== latestMatrixMessageId}
                         isGeneratingExam={isThinking && currentStep === 'matrix_draft'}
+                        verificationStatus={msg.matrixVerificationStatus}
+                        verificationNote={msg.matrixVerificationNote}
+                        onVerificationStatusChange={(status, note) => {
+                          setMessages((prev) =>
+                            prev.map((item) =>
+                              item.id === msg.id
+                                ? {
+                                    ...item,
+                                    matrixVerificationStatus: status,
+                                    matrixVerificationNote: note
+                                  }
+                                : item
+                            )
+                          );
+                        }}
+                        onReverifyWithV6={async (currentRows) => {
+                          const plan = await requestV6Plan(currentConfig, await getIdToken(), {
+                            matrix: currentRows,
+                            repairDraft: true,
+                            historyExams: recentExamHistory([
+                              ...allExams,
+                              ...(activeExam ? [activeExam] : [])
+                            ]).map(compactExamHistory)
+                          });
+                          const verifiedMatrix =
+                            plan.matrix && plan.matrix.length > 0 ? plan.matrix : currentRows;
+                          const syncedConfig = {
+                            ...normalizeExamConfig(plan.config, currentConfig),
+                            approvedMatrixHash: undefined,
+                            approvedMatrixVersion: undefined,
+                            approvedAt: undefined,
+                            approvedByUid: undefined
+                          };
+                          setCurrentConfig(syncedConfig);
+                          const updatedMsgs = messages.map((item) =>
+                            item.id === msg.id
+                              ? {
+                                  ...item,
+                                  interactiveMatrix: verifiedMatrix,
+                                  matrixApproved: false,
+                                  matrixVerificationStatus: 'v6_verified' as const,
+                                  matrixVerificationNote: undefined,
+                                  content:
+                                    'Đã kết nối và kiểm tra bảng ma trận, bảng đặc tả bằng ngân hàng V6. Thầy/Cô xem lại trước khi phê duyệt.'
+                                }
+                              : item
+                          );
+                          setMessages(updatedMsgs);
+                          void persistConversationTurn(
+                            syncedConfig,
+                            'matrix_draft',
+                            updatedMsgs,
+                            verifiedMatrix
+                          );
+                        }}
                         onMatrixChange={(updatedMatrix) => {
                           setMessages((prev) =>
                             prev.map((item) =>

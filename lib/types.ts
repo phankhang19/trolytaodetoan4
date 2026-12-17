@@ -726,6 +726,8 @@ export interface ChatMessage {
   stageProgress?: string;
   interactiveMatrix?: MatrixRow[];
   matrixApproved?: boolean;
+  matrixVerificationStatus?: 'v6_verified' | 'local_unverified_v6';
+  matrixVerificationNote?: string;
   matrixVersion?: number;
   approvedMatrixHash?: string;
   approvedAt?: string;

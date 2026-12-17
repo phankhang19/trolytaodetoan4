@@ -51,6 +51,20 @@ export interface ApiUrlResolutionOptions {
   protocol?: string;
 }
 
+export const SAVED_BACKEND_URL_STORAGE_KEY = 'toan4_v6_api_base_url';
+
+export function isBackendConnectionError(error: unknown): boolean {
+  if (!(error instanceof V6ApiError)) return false;
+  return (
+    error.code === 'API_BASE_URL_NOT_CONFIGURED' ||
+    error.code === 'API_ENDPOINT_NOT_FOUND' ||
+    error.code === 'NETWORK_ERROR' ||
+    error.code === 'REQUEST_TIMEOUT' ||
+    error.code === 'BACKEND_NOT_READY' ||
+    error.code === 'BANK_NOT_READY'
+  );
+}
+
 export function isAbortError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const err = error as { name?: string; code?: string };
@@ -59,8 +73,8 @@ export function isAbortError(error: unknown): boolean {
 
 export function isStaticHostingHostname(hostname: string | undefined | null): boolean {
   if (!hostname) return false;
-  const normalized = hostname.trim().toLowerCase();
-  return normalized.endsWith('.github.io');
+  const normalized = hostname.trim().toLowerCase().replace(/\.$/, '');
+  return normalized === 'github.io' || normalized.endsWith('.github.io');
 }
 
 function readConfiguredBaseUrl(override?: string): string {
@@ -100,10 +114,24 @@ export function normalizeApiBaseUrl(
       { retryable: false }
     );
   }
+  if (parsed.username || parsed.password) {
+    throw new V6ApiError(
+      'API_BASE_URL_NOT_CONFIGURED',
+      'Địa chỉ máy chủ tạo đề V6 không được chứa thông tin đăng nhập trong URL.',
+      { retryable: false }
+    );
+  }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new V6ApiError(
       'API_BASE_URL_NOT_CONFIGURED',
       'Địa chỉ máy chủ tạo đề V6 phải sử dụng giao thức HTTPS hoặc HTTP hợp lệ.',
+      { retryable: false }
+    );
+  }
+  if (isStaticHostingHostname(parsed.hostname)) {
+    throw new V6ApiError(
+      'API_BASE_URL_NOT_CONFIGURED',
+      `Không thể dùng địa chỉ GitHub Pages (${parsed.hostname}) làm máy chủ backend V6 vì GitHub Pages chỉ chạy giao diện tĩnh. Hãy cấu hình URL HTTPS của máy chủ Node/Express (Render/Docker).`,
       { retryable: false }
     );
   }
@@ -128,25 +156,96 @@ export function normalizeApiBaseUrl(
   return `${parsed.origin}${cleanPath}`;
 }
 
+export function getSavedBackendBaseUrl(browserProtocol?: string): string {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return '';
+    const stored = window.localStorage.getItem(SAVED_BACKEND_URL_STORAGE_KEY);
+    if (!stored || !stored.trim()) return '';
+    return normalizeApiBaseUrl(stored, browserProtocol);
+  } catch {
+    return '';
+  }
+}
+
+export function saveBackendBaseUrl(rawUrl: string, browserProtocol?: string): string {
+  const normalized = normalizeApiBaseUrl(rawUrl, browserProtocol);
+  if (!normalized) {
+    throw new V6ApiError(
+      'API_BASE_URL_NOT_CONFIGURED',
+      'Vui lòng nhập địa chỉ HTTPS của máy chủ backend V6 (ví dụ: https://trolytaodetoan4-v6-api.onrender.com).',
+      { retryable: false }
+    );
+  }
+  if (typeof window !== 'undefined' && window.localStorage) {
+    window.localStorage.setItem(SAVED_BACKEND_URL_STORAGE_KEY, normalized);
+  }
+  resetBackendReadinessCache();
+  return normalized;
+}
+
+export function clearSavedBackendBaseUrl(): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(SAVED_BACKEND_URL_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  resetBackendReadinessCache();
+}
+
 export function resolveApiUrl(
   path: string,
   options: ApiUrlResolutionOptions = {}
 ): string {
-  const rawBase = readConfiguredBaseUrl(options.apiBaseUrl);
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
-
-  if (rawBase) {
-    const normalizedBase = normalizeApiBaseUrl(rawBase, options.protocol);
-    return `${normalizedBase}${cleanPath}`;
-  }
-
   const hostname =
     options.hostname ??
     (typeof window !== 'undefined' ? window.location?.hostname : undefined);
-  if (isStaticHostingHostname(hostname)) {
+  const staticHost = isStaticHostingHostname(hostname);
+
+  if (typeof options.apiBaseUrl === 'string') {
+    const explicit = options.apiBaseUrl.trim();
+    if (explicit) {
+      const normalizedBase = normalizeApiBaseUrl(explicit, options.protocol);
+      return `${normalizedBase}${cleanPath}`;
+    }
+    if (staticHost) {
+      throw new V6ApiError(
+        'API_BASE_URL_NOT_CONFIGURED',
+        'Trang GitHub Pages hiện tại chưa được kết nối tới máy chủ tạo đề V6 (thiếu cấu hình VITE_PUBLIC_API_BASE_URL). Vui lòng nhập địa chỉ máy chủ backend HTTPS (Render/Docker) hoặc sử dụng bản nháp cục bộ.',
+        { retryable: false }
+      );
+    }
+    return cleanPath;
+  }
+
+  const savedRuntimeBase = getSavedBackendBaseUrl(options.protocol);
+  if (savedRuntimeBase) {
+    return `${savedRuntimeBase}${cleanPath}`;
+  }
+
+  const rawConfigured = readConfiguredBaseUrl();
+  if (rawConfigured) {
+    try {
+      const normalizedBase = normalizeApiBaseUrl(rawConfigured, options.protocol);
+      if (normalizedBase) {
+        return `${normalizedBase}${cleanPath}`;
+      }
+    } catch (error) {
+      // If running inside integrated Node server (AI Studio / localhost / Render) and build env
+      // mistakenly pointed VITE_PUBLIC_API_BASE_URL at a static github.io URL, fall back to same-origin API.
+      if (!staticHost) {
+        return cleanPath;
+      }
+      throw error;
+    }
+  }
+
+  if (staticHost) {
     throw new V6ApiError(
       'API_BASE_URL_NOT_CONFIGURED',
-      'Trang GitHub Pages hiện tại chưa được kết nối tới máy chủ tạo đề V6 (thiếu cấu hình VITE_PUBLIC_API_BASE_URL). Vui lòng cấu hình địa chỉ máy chủ backend HTTPS khi triển khai hoặc mở ứng dụng trên máy chủ chính thức.',
+      'Trang GitHub Pages hiện tại chưa được kết nối tới máy chủ tạo đề V6 (thiếu cấu hình VITE_PUBLIC_API_BASE_URL). Vui lòng nhập địa chỉ máy chủ backend HTTPS (Render/Docker) hoặc sử dụng bản nháp cục bộ.',
       { retryable: false }
     );
   }

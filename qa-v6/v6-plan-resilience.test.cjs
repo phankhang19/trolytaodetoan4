@@ -7,6 +7,7 @@ const { EventEmitter } = require('node:events');
 const {
   V6ApiError,
   isAbortError,
+  isBackendConnectionError,
   normalizeApiBaseUrl,
   resolveApiUrl,
   checkBackendReadiness,
@@ -81,6 +82,42 @@ test('resolveApiUrl & normalizeApiBaseUrl handle same-origin, GitHub Pages, trai
     normalizeApiBaseUrl('http://127.0.0.1:3000/', 'https:'),
     'http://127.0.0.1:3000'
   );
+
+  // GitHub Pages static URL must never be accepted as a backend server URL
+  assert.throws(
+    () => normalizeApiBaseUrl('https://phankhang19.github.io/trolytaodetoan4/', 'https:'),
+    (err) => err instanceof V6ApiError && err.code === 'API_BASE_URL_NOT_CONFIGURED'
+  );
+
+  const prevEnv = process.env.VITE_PUBLIC_API_BASE_URL;
+  try {
+    process.env.VITE_PUBLIC_API_BASE_URL = 'https://phankhang19.github.io/trolytaodetoan4/';
+    // On integrated Node hosts (localhost / AI Studio), ignore misconfigured github.io env URL
+    assert.equal(
+      resolveApiUrl('/api/v6/plan', { hostname: 'localhost', protocol: 'http:' }),
+      '/api/v6/plan'
+    );
+    assert.equal(
+      resolveApiUrl('/api/v6/plan', { hostname: 'ais-dev-demo.us-west1.run.app', protocol: 'https:' }),
+      '/api/v6/plan'
+    );
+    // On GitHub Pages itself, fail fast with API_BASE_URL_NOT_CONFIGURED instead of 404 loop
+    assert.throws(
+      () => resolveApiUrl('/api/v6/plan', { hostname: 'phankhang19.github.io', protocol: 'https:' }),
+      (err) => err instanceof V6ApiError && err.code === 'API_BASE_URL_NOT_CONFIGURED'
+    );
+  } finally {
+    if (prevEnv === undefined) delete process.env.VITE_PUBLIC_API_BASE_URL;
+    else process.env.VITE_PUBLIC_API_BASE_URL = prevEnv;
+  }
+
+  // Connectivity errors allow local draft fallback; version/auth/infeasible rejections do not
+  assert.equal(isBackendConnectionError(new V6ApiError('API_BASE_URL_NOT_CONFIGURED', 'missing')), true);
+  assert.equal(isBackendConnectionError(new V6ApiError('API_ENDPOINT_NOT_FOUND', '404')), true);
+  assert.equal(isBackendConnectionError(new V6ApiError('NETWORK_ERROR', 'offline')), true);
+  assert.equal(isBackendConnectionError(new V6ApiError('ENGINE_VERSION_MISMATCH', 'mismatch')), false);
+  assert.equal(isBackendConnectionError(new V6ApiError('AUTH_REQUIRED', '401')), false);
+  assert.equal(isBackendConnectionError(new V6ApiError('MATRIX_INFEASIBLE', 'infeasible')), false);
 });
 
 test('parseV6PlanResponse strictly classifies HTML, JSON errors, missing/mismatched engineRelease, empty matrix, and feasible plans', async () => {
