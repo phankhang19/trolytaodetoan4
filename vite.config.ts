@@ -24,8 +24,17 @@ function protectServerModules(): Plugin {
   };
 }
 
+function resolveViteBasePath(): string {
+  const raw = process.env.VITE_BASE_PATH?.trim();
+  if (raw) {
+    const withLeading = raw.startsWith('/') ? raw : `/${raw}`;
+    return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
+  }
+  return process.env.GITHUB_ACTIONS === 'true' ? '/trolytaodetoan4/' : '/';
+}
+
 export default defineConfig({
-  base: process.env.GITHUB_ACTIONS === 'true' ? '/trolytaodetoan4/' : '/',
+  base: resolveViteBasePath(),
   plugins: [protectServerModules(),react()],
   resolve:{alias:{'@':resolve(root)}},
   // Only explicitly public VITE_PUBLIC_ variables are exposed to the client.

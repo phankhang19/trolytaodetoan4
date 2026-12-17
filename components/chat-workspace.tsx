@@ -2,9 +2,15 @@
 import { isSocialConversationTurn } from '@/lib/conversation-machine';
 import { generateExamDocxBytesAsync } from '@/lib/docx-export';
 import { validateExamForExport } from '@/lib/exam-rules';
+import { apiFetch } from '@/lib/api-url';
 import { bankApiPath, bankFetch } from '@/lib/bank-api-path';
 import { newGuestId } from '@/lib/guest-session';
-import { requestV6Plan, isCurrentV6Exam } from '@/lib/v6-plan-client';
+import {
+  requestV6Plan,
+  parseV6JsonResponse,
+  isCurrentV6Exam,
+  isAbortError
+} from '@/lib/v6-plan-client';
 import { V6_ENGINE_RELEASE } from '@/lib/v6-periodic-policy.mjs';
 
 import { compactExamHistory, recentExamHistory } from '@/lib/v6-history';
@@ -337,7 +343,15 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
 
   const isProcessingTurnRef = useRef(false);
   const generationInFlightRef = useRef(false);
+  const planAbortControllerRef = useRef<AbortController | null>(null);
+  const planRequestSeqRef = useRef(0);
   const stagePopoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    return () => {
+      planAbortControllerRef.current?.abort();
+    };
+  }, []);
 
   const [currentConfig, setCurrentConfig] = useState<ExamConfig>(() =>
     normalizeExamConfig(
@@ -512,7 +526,7 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         reqHeaders.Authorization = `Bearer ${token}`;
       }
 
-      const res = await fetch('/api/gemini/parse-file', {
+      const res = await apiFetch('/api/gemini/parse-file', {
         method: 'POST',
         headers: reqHeaders,
         body: JSON.stringify({
@@ -1334,10 +1348,23 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
     setIsThinking(true);
     setIsNearBottom(true);
 
+    planAbortControllerRef.current?.abort();
+    const turnSeq = ++planRequestSeqRef.current;
+
     setTimeout(async () => {
+      if (turnSeq !== planRequestSeqRef.current) {
+        isProcessingTurnRef.current = false;
+        setIsThinking(false);
+        setProgressState(null);
+        return;
+      }
+
       const previousMatrix = latestApprovedMatrix || [...messages].reverse().find(m=>m.interactiveMatrix?.length)?.interactiveMatrix;
       const transition = advanceConversationStep(currentConfig, activeStep, trimmed, teacherProfile, previousMatrix);
       if (transition.interactiveMatrix?.length && !transition.startNewExamRequested && transition.detectedIntent !== 'general_qa') {
+        const controller = new AbortController();
+        planAbortControllerRef.current = controller;
+        setProgressState('Đang lập và kiểm định bảng ma trận V6...');
         try {
           // A reused teacher-edited specification is checked as-is. A new automatic
           // configuration or a count/scope change is planned by V6, not the local preview.
@@ -1345,17 +1372,40 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
           const plan = await requestV6Plan(transition.updatedConfig, await getIdToken(), {
             matrix: retainedMatrix,
             repairDraft: true,
+            signal: controller.signal,
+            onStatusMessage: (msg) => setProgressState(msg),
             historyExams: recentExamHistory([...allExams,...(activeExam?[activeExam]:[])]).map(compactExamHistory)
           });
-          transition.interactiveMatrix = retainedMatrix && !plan.repairedDraft ? retainedMatrix : plan.matrix;
+          if (turnSeq !== planRequestSeqRef.current || controller.signal.aborted) {
+            isProcessingTurnRef.current = false;
+            setIsThinking(false);
+            setProgressState(null);
+            return;
+          }
+          const verifiedMatrix = retainedMatrix && !plan.repairedDraft ? retainedMatrix : plan.matrix;
+          if (!Array.isArray(verifiedMatrix) || verifiedMatrix.length === 0) {
+            throw new Error('Máy chủ V6 chưa trả về bảng ma trận hợp lệ.');
+          }
+          transition.interactiveMatrix = verifiedMatrix;
           transition.updatedConfig = {...normalizeExamConfig(plan.config, transition.updatedConfig),approvedMatrixHash:undefined,approvedMatrixVersion:undefined,approvedAt:undefined,approvedByUid:undefined};
           transition.replyText = (plan.repairedDraft ? 'Em đã tự điều chỉnh ma trận nháp để phù hợp với cấu hình của Thầy/Cô. ' : '') + 'Đã lập và kiểm tra bảng ma trận, bảng đặc tả bằng ngân hàng V6. Thầy/Cô xem lại trước khi phê duyệt.' + (plan.warnings?.length ? '\n\n'+plan.warnings.join('\n') : '');
         } catch (error) {
+          if (isAbortError(error) || turnSeq !== planRequestSeqRef.current || controller.signal.aborted) {
+            isProcessingTurnRef.current = false;
+            setIsThinking(false);
+            setProgressState(null);
+            return;
+          }
           transition.interactiveMatrix = undefined;
           transition.nextStep = 'config_confirmation';
           transition.showConfigSummary = true;
           transition.quickReplies = ['Lập ma trận', 'Chỉnh sửa thông tin cấu hình'];
           transition.replyText = 'Chưa lập được ma trận đã kiểm định: '+(error instanceof Error ? error.message : 'Kiểm tra kết nối máy chủ.')+' Hệ thống giữ nguyên yêu cầu và không dùng ma trận gợi ý cũ.';
+        } finally {
+          if (planAbortControllerRef.current === controller) {
+            planAbortControllerRef.current = null;
+          }
+          setProgressState(null);
         }
       }
 
@@ -1659,28 +1709,20 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         })
       });
 
-      const rawText = await res.text();
-      let data: {
+      const data = await parseV6JsonResponse<{
         error?: string;
+        message?: string;
         reply?: string;
         quickReplies?: string[];
         configSummary?: Partial<ExamConfig>;
         startNewExamRequested?: boolean;
         interactiveMatrix?: MatrixRow[];
-      } = {};
-
-      if (rawText && !rawText.trim().startsWith('<')) {
-        try {
-          data = JSON.parse(rawText);
-        } catch {
-          data = {};
-        }
-      }
+      }>(res);
 
       setIsThinking(false);
       setProgressState(null);
 
-      if (!res.ok || data.error) {
+      if (data.error) {
         setInputMessage(text);
         setSendError({
           message:
@@ -1741,23 +1783,49 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         'Em đã ghi nhận yêu cầu của Thầy/Cô. Thầy/Cô có thể tiếp tục chọn cấu hình hoặc xác nhận ma trận nhé!'
       ).replace(/Mascos AI/g, 'Trợ lý tạo đề Toán 4');
       if (data.interactiveMatrix?.length) {
+        planAbortControllerRef.current?.abort();
+        const chatPlanSeq = ++planRequestSeqRef.current;
+        const controller = new AbortController();
+        planAbortControllerRef.current = controller;
+        setIsThinking(true);
+        setProgressState('Đang lập và kiểm định bảng ma trận V6...');
         try {
-          const plan = await requestV6Plan(normalizedSummary || currentConfig, await getIdToken(), {historyExams:recentExamHistory([...allExams,...(activeExam?[activeExam]:[])]).map(compactExamHistory)});
+          const plan = await requestV6Plan(normalizedSummary || currentConfig, await getIdToken(), {
+            signal: controller.signal,
+            onStatusMessage: (msg) => setProgressState(msg),
+            historyExams: recentExamHistory([...allExams,...(activeExam?[activeExam]:[])]).map(compactExamHistory)
+          });
+          if (chatPlanSeq !== planRequestSeqRef.current || controller.signal.aborted) {
+            return;
+          }
+          if (!Array.isArray(plan.matrix) || plan.matrix.length === 0) {
+            throw new Error('Máy chủ V6 chưa trả về bảng ma trận hợp lệ.');
+          }
           data.interactiveMatrix = plan.matrix;
           normalizedSummary = normalizeExamConfig(plan.config, normalizedSummary || currentConfig);
           finalReplyText = 'Đã lập ma trận từ ngân hàng V6 theo cấu hình đã ghi nhận. Thầy/Cô kiểm tra và phê duyệt trước khi sinh đề.';
         } catch (error) {
+          if (isAbortError(error) || chatPlanSeq !== planRequestSeqRef.current || controller.signal.aborted) {
+            return;
+          }
           data.interactiveMatrix = undefined;
           normalizedSummary = normalizedSummary || currentConfig;
           data.quickReplies = ['Lập ma trận', 'Chỉnh sửa thông tin cấu hình'];
           finalReplyText = 'Chưa lập được ma trận V6: '+(error instanceof Error?error.message:'Kiểm tra kết nối.')+' Không sử dụng ma trận gợi ý chưa kiểm định.';
+        } finally {
+          if (planAbortControllerRef.current === controller) {
+            planAbortControllerRef.current = null;
+          }
+          setIsThinking(false);
+          setProgressState(null);
         }
       }
-      const nextStepForChat = data.interactiveMatrix
-        ? 'matrix_draft'
-        : normalizedSummary
-          ? 'config_confirmation'
-          : currentStep;
+      const nextStepForChat =
+        Array.isArray(data.interactiveMatrix) && data.interactiveMatrix.length > 0
+          ? 'matrix_draft'
+          : normalizedSummary
+            ? 'config_confirmation'
+            : currentStep;
 
       const assistantMsgId = createMessageId('assistant');
       const newAssistantMsg: ChatMessage = {
@@ -1991,9 +2059,9 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
           console.warn('[chat-workspace] Practice matrix sync deferred:', syncErr);
         }
         const response = await bankFetch(bankApiPath(uid,'generate'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`,'X-V6-Engine-Release':V6_ENGINE_RELEASE},body:JSON.stringify({examId:id,userId:uid,config:{...approved,approvedMatrixHash:hash},approvedMatrix:plan.matrix,approvedMatrixVersion:1,approvedMatrixHash:hash,generationSeed:id,historyExams})});
-        const data = await response.json();
-        if(!response.ok || !isCurrentV6Exam(data.exam)) throw new Error(data.error || 'Chưa tạo được bộ đề V6 đúng phiên bản.');
-        const examItem: MathExam = {...data.exam,title:`Đề luyện tập số ${idx}/${count} – ${scopePreset.label}`,workflowStatus:'Chờ rà soát'};
+        const data = await parseV6JsonResponse<{exam?: MathExam}>(response);
+        if(!isCurrentV6Exam(data.exam)) throw new Error('Chưa tạo được bộ đề V6 đúng phiên bản.');
+        const examItem: MathExam = {...(data.exam as MathExam),title:`Đề luyện tập số ${idx}/${count} – ${scopePreset.label}`,workflowStatus:'Chờ rà soát'};
         generatedPack.push(examItem);
         for(const q of examItem.questions) accumulatedFingerprints.push(computeQuestionFingerprint(q.content));
       }
@@ -2069,26 +2137,59 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         })
       });
 
-      const rawText = await res.text();
-      if (rawText && !rawText.trim().startsWith('<')) {
-        const parsed = JSON.parse(rawText);
-        if (parsed?.proposal) {
-          const proposal = parsed.proposal as MatrixAiProposal;
-          if (proposal.clarificationNeeded || !proposal.validation?.isValid) return proposal;
-          try {
-            await requestV6Plan(currentConfig, token, {matrix: proposal.proposedMatrix,historyExams:recentExamHistory([...allExams,...(activeExam?[activeExam]:[])]).map(compactExamHistory)});
-            return proposal;
-          } catch (error) {
-            const message = error instanceof Error?error.message:'Chưa kiểm định được phương án.';
-            return {...proposal, proposedMatrix:currentMatrix, diffs:[], validation:{...proposal.validation,isValid:false}, clarificationNeeded:message};
-          }
+      const parsed = await parseV6JsonResponse<{
+        proposal?: MatrixAiProposal;
+        error?: string;
+        message?: string;
+      }>(res);
+
+      if (parsed?.proposal) {
+        const proposal = parsed.proposal;
+        if (proposal.clarificationNeeded || !proposal.validation?.isValid) return proposal;
+        try {
+          await requestV6Plan(currentConfig, token, {
+            matrix: proposal.proposedMatrix,
+            historyExams: recentExamHistory([...allExams, ...(activeExam ? [activeExam] : [])]).map(
+              compactExamHistory
+            )
+          });
+          return proposal;
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : 'Chưa kiểm định được phương án.';
+          return {
+            ...proposal,
+            proposedMatrix: currentMatrix,
+            diffs: [],
+            validation: { ...proposal.validation, isValid: false },
+            clarificationNeeded: message
+          };
         }
-        if (parsed?.error) return { instruction: promptText, explanation: parsed.error, proposedMatrix: currentMatrix, diffs: [], validation: validateMatrix(currentMatrix, currentConfig), clarificationNeeded: parsed.error };
       }
-      return null;
+
+      const fallbackErr = parsed?.error || parsed?.message || 'Chưa nhận được phương án điều chỉnh hợp lệ.';
+      return {
+        instruction: promptText,
+        explanation: fallbackErr,
+        proposedMatrix: currentMatrix,
+        diffs: [],
+        validation: { ...validateMatrix(currentMatrix, currentConfig), isValid: false },
+        clarificationNeeded: fallbackErr
+      };
     } catch (err) {
       console.warn('AI Matrix adjustment error:', err);
-      return null;
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Không kết nối được dịch vụ điều chỉnh ma trận.';
+      return {
+        instruction: promptText,
+        explanation: message,
+        proposedMatrix: currentMatrix,
+        diffs: [],
+        validation: { ...validateMatrix(currentMatrix, currentConfig), isValid: false },
+        clarificationNeeded: message
+      };
     }
   };
 
@@ -2120,7 +2221,12 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
 
     if (!options?.useSampleData) {
       try {
-        const plan = await requestV6Plan(currentConfig, await getIdToken(), {matrix:approvedMatrix,repairDraft:true,historyExams:recentExamHistory([...allExams,...(activeExam?[activeExam]:[])]).map(compactExamHistory)});
+        const plan = await requestV6Plan(currentConfig, await getIdToken(), {
+          matrix: approvedMatrix,
+          repairDraft: true,
+          onStatusMessage: (msg) => setProgressState(msg),
+          historyExams: recentExamHistory([...allExams,...(activeExam?[activeExam]:[])]).map(compactExamHistory)
+        });
         if (plan.repairedDraft) {
           const cfg={...normalizeExamConfig(plan.config,currentConfig),approvedMatrixHash:undefined,approvedMatrixVersion:undefined,approvedAt:undefined,approvedByUid:undefined};
           const message:ChatMessage={id:createMessageId('v6-repaired-draft'),sender:'assistant',content:'Em đã tự lập lại ma trận nháp theo cấu hình của Thầy/Cô. Ma trận mới đã qua kiểm định; Thầy/Cô xem lại và phê duyệt phương án này để sinh đề.',timestamp:new Date().toISOString(),step:'matrix_draft',interactiveMatrix:plan.matrix,matrixApproved:false};
@@ -2130,6 +2236,7 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
           return;
         }
       } catch (error) {
+        setProgressState(null);
         setMessages(prev=>[...prev,{id:createMessageId('v6-preflight'),sender:'assistant',content:`Chưa thể phê duyệt: ${error instanceof Error?error.message:'Không kết nối được V6.'} Ma trận hiện tại được giữ nguyên. Thầy/Cô có thể chọn Lập ma trận để xây dựng lại từ cấu hình.`,timestamp:new Date().toISOString(),step:'matrix_draft',quickReplies:['Lập ma trận']}]);
         return;
       }
@@ -2239,32 +2346,29 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         })
       });
 
-      const rawText = await res.text();
-      if (rawText && !rawText.trim().startsWith('<')) {
-        try {
-          const parsed = JSON.parse(rawText);
-          const examPayload = parsed?.exam || parsed;
-          if (!res.ok) v6GenerationError = String(parsed?.error || parsed?.message || 'Không thể sinh đề đúng đặc tả.');
-          if (typeof parsed?.historyDuplicateWarning === 'string') {
-            historyDuplicateWarning = parsed.historyDuplicateWarning;
-          }
-          if (
-            res.ok &&
-            examPayload &&
-            Array.isArray(examPayload.questions) &&
-            examPayload.questions.length > 0
-          ) {
-            if (!options?.useSampleData && !isCurrentV6Exam(examPayload)) {
-              v6GenerationError = 'Máy chủ chưa trả về đề V6 đúng phiên bản. Hãy khởi động lại ứng dụng và lập ma trận mới.';
-            } else {
-              generatedExam = examPayload as MathExam;
-            }
-          }
-        } catch {
-          // Invalid responses are handled below without silently switching banks.
+      const parsed = await parseV6JsonResponse<{
+        exam?: MathExam;
+        historyDuplicateWarning?: string;
+        error?: string;
+        message?: string;
+      }>(res);
+      const examPayload = parsed?.exam || (parsed as unknown as MathExam);
+      if (typeof parsed?.historyDuplicateWarning === 'string') {
+        historyDuplicateWarning = parsed.historyDuplicateWarning;
+      }
+      if (
+        examPayload &&
+        Array.isArray(examPayload.questions) &&
+        examPayload.questions.length > 0
+      ) {
+        if (!options?.useSampleData && !isCurrentV6Exam(examPayload)) {
+          v6GenerationError = 'Máy chủ chưa trả về đề V6 đúng phiên bản. Hãy khởi động lại ứng dụng và lập ma trận mới.';
+        } else {
+          generatedExam = examPayload as MathExam;
         }
       }
     } catch (e) {
+      v6GenerationError = e instanceof Error ? e.message : 'Không nhận được kết quả hợp lệ từ máy chủ.';
       console.warn('[chat-workspace] V6 generation request failed:', e);
     }
 
@@ -3882,7 +3986,7 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
                   </div>
 
                   {/* Row 2: Matrix Focus Workspace */}
-                  {msg.interactiveMatrix && !isCurrentlyTyping && (
+                  {Array.isArray(msg.interactiveMatrix) && msg.interactiveMatrix.length > 0 && !isCurrentlyTyping && (
                     <div className="w-full pt-1">
                       <InteractiveMatrixCard
                         initialMatrix={msg.interactiveMatrix}

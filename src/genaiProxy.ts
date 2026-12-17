@@ -1,3 +1,6 @@
+import { apiFetch } from '../lib/api-url';
+import { parseV6JsonResponse } from '../lib/v6-plan-client';
+
 /**
  * Client-side proxy helper for server-side Gemini endpoints.
  * Keeps API credentials strictly on the server while supporting optional auth tokens.
@@ -29,7 +32,7 @@ export async function callGenAIProxy<T = unknown>(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(endpoint, {
+  const res = await apiFetch(endpoint, {
     method: 'POST',
     headers,
     signal,
@@ -40,10 +43,5 @@ export async function callGenAIProxy<T = unknown>(
     })
   });
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: 'Không thể kết nối dịch vụ AI.' }));
-    throw new Error(err?.error || `Yêu cầu AI thất bại (${res.status})`);
-  }
-
-  return (await res.json()) as T;
+  return parseV6JsonResponse<T>(res);
 }

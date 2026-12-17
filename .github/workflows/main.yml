@@ -27,14 +27,24 @@ jobs:
           node-version: "22"
           
       - name: Install dependencies
-        run: npm install
-        
-      - name: Build
+        run: npm ci || npm install
+
+      - name: Verify source and lint
+        run: |
+          npm run verify:source
+          npm run lint
+
+      - name: Build static app for GitHub Pages
         run: npm run build
         env:
-          # Dòng này sẽ lấy API Key từ Bước 1 bạn đã cài để đưa vào web
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          
+          VITE_BASE_PATH: /trolytaodetoan4/
+          VITE_PUBLIC_API_BASE_URL: ${{ vars.VITE_PUBLIC_API_BASE_URL }}
+
+      - name: Prepare GitHub Pages SPA fallback
+        run: |
+          touch dist/.nojekyll
+          cp dist/index.html dist/404.html
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
