@@ -691,8 +691,8 @@ function wAnswerLine(): string {
   const border='<w:pBdr><w:bottom w:val="dotted" w:sz="4" w:space="1" w:color="666666"/><w:between w:val="dotted" w:sz="4" w:space="1" w:color="666666"/></w:pBdr>';
   return wParagraph(' ',{sizeHalfPt:22,spacingAfter:35}).replace('<w:pPr>','<w:pPr>'+border);
 }
-function wQuestionParagraph(q:QuestionItem,stem:string):string {
-  const prefix=`Câu ${q.order} (${formatVietnameseDecimal(q.score)} điểm): `;
+function wQuestionParagraph(q:QuestionItem,stem:string,mode?:string):string {
+  const prefix = mode === 'student_exam' ? `Câu ${q.order}: ` : `Câu ${q.order} (${formatVietnameseDecimal(q.score)} điểm): `;
   const p=wParagraph(stem,{sizeHalfPt:24,spacingAfter:65});
   return p.replace('</w:pPr>',`</w:pPr>${buildWordParagraphContentXml(prefix,{bold:true,sizeHalfPt:24})}`);
 }
@@ -1101,7 +1101,7 @@ export function generateExamDocxBytes(
 
     if (objectives.length > 0) {
       paragraphs.push(
-        wParagraph(`I. PHẦN TRẮC NGHIỆM (${formatVietnameseDecimal(objectives.reduce((s,q)=>s+q.score,0))} điểm)`, {
+        wParagraph(mode === 'student_exam' ? 'I. PHẦN TRẮC NGHIỆM' : `I. PHẦN TRẮC NGHIỆM (${formatVietnameseDecimal(objectives.reduce((s,q)=>s+q.score,0))} điểm)`, {
           bold: true,
           sizeHalfPt: 24,
           spacingAfter: 65
@@ -1111,7 +1111,7 @@ export function generateExamDocxBytes(
       for (const q of objectives) {
         const questionBlockStart = paragraphs.length;
         paragraphs.push(
-          wQuestionParagraph(q,q.content)
+          wQuestionParagraph(q,q.content,mode)
         );
         attachQuestionVisualIfPresent(q);
 
@@ -1158,7 +1158,7 @@ export function generateExamDocxBytes(
 
     if (constructives.length > 0) {
       paragraphs.push(
-        wParagraph(`II. PHẦN TỰ LUẬN (${formatVietnameseDecimal(constructives.reduce((s,q)=>s+q.score,0))} điểm)`, {
+        wParagraph(mode === 'student_exam' ? 'II. PHẦN TỰ LUẬN' : `II. PHẦN TỰ LUẬN (${formatVietnameseDecimal(constructives.reduce((s,q)=>s+q.score,0))} điểm)`, {
           bold: true,
           sizeHalfPt: 24,
           spacingAfter: 65
@@ -1168,7 +1168,7 @@ export function generateExamDocxBytes(
         const questionBlockStart = paragraphs.length;
         const formattedStem = formatEssaySubItemsWithLineBreaks(visibleQuestionStem(q));
         paragraphs.push(
-          wQuestionParagraph(q,formattedStem)
+          wQuestionParagraph(q,formattedStem,mode)
         );
         attachQuestionVisualIfPresent(q);
         const matchedGrading = (exam.gradingGuide || []).find(

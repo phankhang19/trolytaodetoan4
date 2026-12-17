@@ -101,6 +101,12 @@ interface ExamContextType {
   openExamDetailTab: (tab: ExamDetailTab, exam?: MathExam) => void;
   startNewCreation: (initialPrompt?: string) => void;
   createNewExamSession: () => void;
+  showGuestNewExamModal: boolean;
+  setShowGuestNewExamModal: (b: boolean) => void;
+  hasActiveGuestDraft: boolean;
+  setHasActiveGuestDraft: React.Dispatch<React.SetStateAction<boolean>>;
+  downloadCurrentExamForGuest: () => Promise<void>;
+  confirmAndStartNewExam: () => void;
   pendingInitialPrompt: string | null;
   clearPendingInitialPrompt: () => void;
   newSessionCounter: number;
@@ -710,14 +716,69 @@ export function ExamProvider({ children }: { children: React.ReactNode }) {
     setIsSidebarCollapsed(true);
   }, [setIsSidebarCollapsed,userId]);
 
+  const [showGuestNewExamModal, setShowGuestNewExamModal] = useState(false);
+  const [hasActiveGuestDraft, setHasActiveGuestDraft] = useState(false);
+
+  const downloadCurrentExamForGuest = useCallback(async () => {
+    if (!currentExam || !currentExam.questions?.length) return;
+    try {
+      const { generateExamDocxBytesAsync } = await import('@/lib/docx-export');
+      const docxBytes = await generateExamDocxBytesAsync(currentExam, 'student_exam', {
+        examFont: 'Times New Roman',
+        examFontSize: 13,
+        exportApprovalMode: 'draft'
+      });
+      const blob = new Blob([docxBytes as unknown as BlobPart], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${(currentExam.title || 'De_kiem_tra').replace(/[\/\\?%*:|"<>]/g, '_')}_hoc_sinh.docx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      console.error('Failed to download guest exam:', e);
+    }
+  }, [currentExam]);
+
+  const confirmAndStartNewExam = useCallback(() => {
+    setShowGuestNewExamModal(false);
+    setHasActiveGuestDraft(false);
+    if (guestOwner) {
+      guestDraftPending.current = false;
+      void clearGuestDraft(guestOwner).catch(() => {});
+    }
+    setCurrentExam(null);
+    setPendingInitialPrompt(null);
+    setNewSessionCounter((c) => c + 1);
+    setActiveView('chat');
+  }, [guestOwner]);
+
   const startNewCreation = useCallback((initialPrompt?: string) => {
-    if(guestOwner&&currentExam?.questions.length&&!window.confirm('Đề khách chỉ được lưu tạm trên thiết bị. Tạo đề mới sẽ thay bản nháp cũ; Thầy/Cô đã xuất đề chưa?'))return;
-    if (guestOwner) { guestDraftPending.current=false; void clearGuestDraft(guestOwner).catch(() => {}); }
+    const guestHasSession = Boolean(
+      guestOwner &&
+        (hasActiveGuestDraft ||
+          (currentExam?.questions && currentExam.questions.length > 0) ||
+          (currentExam?.matrix && currentExam.matrix.length > 0) ||
+          (currentExam?.conversationHistory && currentExam.conversationHistory.length > 1))
+    );
+    if (guestHasSession) {
+      setShowGuestNewExamModal(true);
+      return;
+    }
+    if (guestOwner) {
+      guestDraftPending.current = false;
+      void clearGuestDraft(guestOwner).catch(() => {});
+    }
+    setHasActiveGuestDraft(false);
     setCurrentExam(null);
     setPendingInitialPrompt(initialPrompt || null);
     setNewSessionCounter((c) => c + 1);
     setActiveView('chat');
-  }, [authUid,guestOwner,currentExam]);
+  }, [guestOwner, currentExam, hasActiveGuestDraft]);
 
   const createNewExamSession = useCallback(() => {
     startNewCreation();
@@ -794,6 +855,12 @@ export function ExamProvider({ children }: { children: React.ReactNode }) {
         openExamDetailTab,
         startNewCreation,
         createNewExamSession,
+        showGuestNewExamModal,
+        setShowGuestNewExamModal,
+        hasActiveGuestDraft,
+        setHasActiveGuestDraft,
+        downloadCurrentExamForGuest,
+        confirmAndStartNewExam,
         pendingInitialPrompt,
         clearPendingInitialPrompt,
         newSessionCounter,

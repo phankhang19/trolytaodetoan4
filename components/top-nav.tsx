@@ -20,7 +20,7 @@ import { useExam } from '@/lib/exam-context';
 
 interface TopNavProps {
   onOpenSettings: () => void;
-  onOpenAuth?: () => void;
+  onOpenAuth?: (featureTitle?: string) => void;
 }
 
 interface NotificationItem {
@@ -32,7 +32,7 @@ interface NotificationItem {
   type: 'system' | 'curriculum' | 'cloud';
 }
 
-export function TopNav({ onOpenSettings }: TopNavProps) {
+export function TopNav({ onOpenSettings, onOpenAuth }: TopNavProps) {
   const { teacherProfile, isAuthenticated, isGuest } = useAuth();
   const {
     activeView,
@@ -208,7 +208,13 @@ export function TopNav({ onOpenSettings }: TopNavProps) {
 
           <button
             type="button"
-            onClick={() => setActiveView('history')}
+            onClick={() => {
+              if (!isAuthenticated) {
+                onOpenAuth?.(isGuest ? 'lịch sử đề đã lưu trên Google' : undefined);
+                return;
+              }
+              setActiveView('history');
+            }}
             className="px-2 py-1 text-slate-600 hover:text-[#0F172A] hover:bg-indigo-50/70 border border-slate-200/80 rounded-xl text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
             title="Thư viện lịch sử đề kiểm tra"
           >
@@ -220,7 +226,13 @@ export function TopNav({ onOpenSettings }: TopNavProps) {
           <div ref={notifRef} className="relative">
             <button
               type="button"
-              onClick={() => setShowNotifPopover((prev) => !prev)}
+              onClick={() => {
+                if (!isAuthenticated && !isGuest) {
+                  onOpenAuth?.();
+                  return;
+                }
+                setShowNotifPopover((prev) => !prev);
+              }}
               title="Thông báo hệ thống"
               aria-label="Thông báo"
               className={`relative w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer ${
@@ -300,7 +312,13 @@ export function TopNav({ onOpenSettings }: TopNavProps) {
           {/* 2. Help Info Button */}
           <button
             type="button"
-            onClick={() => setShowHelpModal(true)}
+            onClick={() => {
+              if (!isAuthenticated && !isGuest) {
+                onOpenAuth?.();
+                return;
+              }
+              setShowHelpModal(true);
+            }}
             title="Hướng dẫn & Tiêu chuẩn sư phạm"
             aria-label="Hướng dẫn"
             className="w-8 h-8 rounded-full bg-[#F8FAFF] hover:bg-indigo-50 text-slate-600 hover:text-[#4F46E5] border border-indigo-100/80 flex items-center justify-center transition-all cursor-pointer"

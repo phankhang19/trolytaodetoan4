@@ -225,7 +225,9 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
     openExamDetailTab,
     isSidebarCollapsed,
     toggleSidebar,
-    setIsHeaderHidden
+    setIsHeaderHidden,
+    setHasActiveGuestDraft,
+    setShowGuestNewExamModal
   } = useExam();
   const {
     user,
@@ -395,7 +397,27 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
 
   const isHomeState = !isHeroCollapsed && messages.length <= 1;
 
+  useEffect(() => {
+    if (!isGuest) {
+      setHasActiveGuestDraft(false);
+      return;
+    }
+    const hasInteractiveMatrix = messages.some((m) => Boolean(m.interactiveMatrix?.length));
+    const hasSessionContent =
+      messages.length > 1 ||
+      hasInteractiveMatrix ||
+      Boolean(activeExam?.matrix?.length) ||
+      Boolean(activeExam?.questions?.length);
+    setHasActiveGuestDraft(hasSessionContent);
+    return () => setHasActiveGuestDraft(false);
+  }, [isGuest, messages, activeExam?.matrix?.length, activeExam?.questions?.length, setHasActiveGuestDraft]);
+
   const triggerAttachForKind = (kind: AttachmentUploadKind) => {
+    if (!isAuthenticated && !isGuest) {
+      setIsAttachMenuOpen(false);
+      onOpenAuth?.();
+      return;
+    }
     const nextAccept = kind === 'question_bank' ? '.xlsx,.xls,.csv' : '.xlsx,.xls,.docx';
     pendingUploadKindRef.current = kind;
     setPendingUploadKind(kind);
@@ -861,6 +883,10 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
 
   const handleToggleVoiceInput = useCallback(() => {
     if (typeof window === 'undefined') return;
+    if (!isAuthenticated && !isGuest) {
+      onOpenAuth?.();
+      return;
+    }
     if (isListeningVoice && speechRecognitionRef.current) {
       try {
         (speechRecognitionRef.current as { stop: () => void }).stop();
@@ -1243,7 +1269,10 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
       return;
     }
     if (trimmed === 'Tạo đề kiểm tra khác') {
-      if(isGuest&&activeExam?.questions.length&&!window.confirm('Đề khách được lưu tạm trên thiết bị. Tạo đề mới sẽ thay bản nháp cũ; Thầy/Cô đã xuất đề chưa?'))return;
+      if (isGuest && (messages.length > 1 || activeExam?.questions?.length || activeExam?.matrix?.length)) {
+        setShowGuestNewExamModal(true);
+        return;
+      }
       if (activeExam || messages.length > 1) {
         await persistConversationTurn(
           currentConfig,
@@ -1332,7 +1361,12 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
 
       // Requirement I.2: When teacher asks to start a new exam ("Tạo đề khác") at ANY stage, save current session, create new exam ID, clear active matrix/selections, and prompt for exam_type.
       if (transition.startNewExamRequested) {
-        if(isGuest&&activeExam?.questions.length&&!window.confirm('Tạo đề mới sẽ thay bản nháp khách đang lưu trên thiết bị. Thầy/Cô muốn tiếp tục?')){setIsThinking(false);isProcessingTurnRef.current=false;return;}
+        if (isGuest && (messages.length > 1 || activeExam?.questions?.length || activeExam?.matrix?.length)) {
+          setIsThinking(false);
+          isProcessingTurnRef.current = false;
+          setShowGuestNewExamModal(true);
+          return;
+        }
         if (activeExam || messages.length > 1) {
           void persistConversationTurn(
             currentConfig,
@@ -1658,7 +1692,10 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
       }
 
       if (data.startNewExamRequested) {
-        if(isGuest&&activeExam?.questions.length&&!window.confirm('Tạo đề mới sẽ thay bản nháp khách đang lưu trên thiết bị. Thầy/Cô muốn tiếp tục?'))return;
+        if (isGuest && (messages.length > 1 || activeExam?.questions?.length || activeExam?.matrix?.length)) {
+          setShowGuestNewExamModal(true);
+          return;
+        }
         if (activeExam || messages.length > 1) {
           await persistConversationTurn(
             currentConfig,
@@ -3197,7 +3234,13 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         <div ref={attachMenuRef} className="relative shrink-0">
           <button
             type="button"
-            onClick={() => setIsAttachMenuOpen((prev) => !prev)}
+            onClick={() => {
+              if (!isAuthenticated && !isGuest) {
+                onOpenAuth?.();
+                return;
+              }
+              setIsAttachMenuOpen((prev) => !prev);
+            }}
             title="Chọn loại tài liệu cần đính kèm"
             aria-label="Đính kèm"
             aria-expanded={isAttachMenuOpen}
@@ -3364,7 +3407,7 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
               onSelectQuickTemplate={handleSelectQuickTemplate}
               onOpenLibrary={() => {
                 if (!isAuthenticated) {
-                  onOpenAuth?.('thư viện đề đã lưu trên Google');
+                  onOpenAuth?.(isGuest ? 'thư viện đề đã lưu trên Google' : undefined);
                   return;
                 }
                 setActiveView('library');

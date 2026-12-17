@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Pin,
   Trash2,
@@ -66,17 +67,20 @@ export function Sidebar({
     closeMobileSidebar
   } = useExams();
 
-  const { user, teacherProfile, isAuthenticated, isGoogleAuthenticated, signOutUser } = useAuth();
+  const { user, teacherProfile, isAuthenticated, isGoogleAuthenticated, isGuest, signOutUser } = useAuth();
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState('');
   const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [collapsedMenuPos, setCollapsedMenuPos] = useState<{ left: number; bottom: number } | null>(null);
   const [visibleRecentLimit, setVisibleRecentLimit] = useState<number>(5);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
   const menuRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
+  const accountPortalRef = useRef<HTMLDivElement>(null);
 
   const handleCloseMobile = () => {
     if (onCloseMobile) {
@@ -86,22 +90,59 @@ export function Sidebar({
     }
   };
 
-  const handleOpenAuthModal = (featureTitle = 'kho đề cá nhân') => {
+  const handleOpenAuthModal = (featureTitle?: string) => {
     if (onOpenLogin) onOpenLogin(featureTitle);
     else if (onOpenAuth) onOpenAuth(featureTitle);
   };
 
+  const updateCollapsedMenuPosition = useCallback(() => {
+    if (!isSidebarCollapsed || !accountTriggerRef.current || typeof window === 'undefined') {
+      setCollapsedMenuPos(null);
+      return;
+    }
+    const rect = accountTriggerRef.current.getBoundingClientRect();
+    const left = Math.min(rect.right + 10, window.innerWidth - 268);
+    const bottom = Math.max(12, window.innerHeight - rect.bottom);
+    setCollapsedMenuPos({ left, bottom });
+  }, [isSidebarCollapsed]);
+
+  useEffect(() => {
+    if (!showAccountMenu || !isSidebarCollapsed) {
+      setCollapsedMenuPos(null);
+      return;
+    }
+    updateCollapsedMenuPosition();
+    window.addEventListener('resize', updateCollapsedMenuPosition);
+    window.addEventListener('scroll', updateCollapsedMenuPosition, true);
+    return () => {
+      window.removeEventListener('resize', updateCollapsedMenuPosition);
+      window.removeEventListener('scroll', updateCollapsedMenuPosition, true);
+    };
+  }, [showAccountMenu, isSidebarCollapsed, updateCollapsedMenuPosition]);
+
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (menuRef.current && !menuRef.current.contains(target)) {
         setOpenMenuId(null);
       }
-      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+      const insideTriggerArea = accountMenuRef.current?.contains(target);
+      const insidePortalMenu = accountPortalRef.current?.contains(target);
+      if (!insideTriggerArea && !insidePortalMenu) {
+        setShowAccountMenu(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
         setShowAccountMenu(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleSelectExamConversation = (exam: MathExam) => {
@@ -127,13 +168,17 @@ export function Sidebar({
   };
 
   const handleStartNew = () => {
+    if (!isAuthenticated && !isGuest) {
+      handleOpenAuthModal();
+      return;
+    }
     startNewCreation();
     handleCloseMobile();
   };
 
   const handleOpenLibrary = () => {
     if (!isAuthenticated) {
-      handleOpenAuthModal('thư viện đề đã lưu trên Google');
+      handleOpenAuthModal(isGuest ? 'thư viện đề đã lưu trên Google' : undefined);
       return;
     }
     setActiveView('library');
@@ -306,13 +351,30 @@ export function Sidebar({
                   <input
                     type="text"
                     value={sidebarSearch}
-                    onChange={(e) => setSidebarSearch(e.target.value)}
+                    onFocus={() => {
+                      if (!isAuthenticated && !isGuest) {
+                        handleOpenAuthModal();
+                      }
+                    }}
+                    onChange={(e) => {
+                      if (!isAuthenticated && !isGuest) {
+                        handleOpenAuthModal();
+                        return;
+                      }
+                      setSidebarSearch(e.target.value);
+                    }}
                     placeholder="Tìm nhanh đề..."
                     className="flex-1 px-2.5 py-1.5 bg-white border border-indigo-100/90 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 shadow-2xs"
                   />
                   <button
                     type="button"
-                    onClick={() => setIsFilterOpen((prev) => !prev)}
+                    onClick={() => {
+                      if (!isAuthenticated && !isGuest) {
+                        handleOpenAuthModal();
+                        return;
+                      }
+                      setIsFilterOpen((prev) => !prev);
+                    }}
                     title="Lọc danh sách đề"
                     aria-label="Lọc danh sách đề"
                     className={`p-1.5 rounded-xl border transition-colors cursor-pointer shrink-0 ${
@@ -622,56 +684,76 @@ export function Sidebar({
           ref={accountMenuRef}
           className="p-2.5 border-t border-indigo-100/90 bg-white/85 backdrop-blur-xs relative"
         >
-          {showAccountMenu && isAuthenticated && (
-            <div className="absolute bottom-full left-2.5 right-2.5 mb-2 bg-white border border-indigo-100 rounded-2xl shadow-lg p-2 z-50 text-xs space-y-1">
-              <div className="px-2.5 py-1.5 border-b border-slate-100">
-                <p className="font-bold text-slate-900 truncate">
-                  {teacherProfile?.displayName || user?.displayName || 'Giáo viên'}
-                </p>
-                <p className="text-[11px] text-slate-500 truncate">
-                  {user?.email || teacherProfile?.email}
-                </p>
+          {showAccountMenu && isAuthenticated && (() => {
+            const menuContent = (
+              <div
+                ref={isSidebarCollapsed ? accountPortalRef : undefined}
+                style={
+                  isSidebarCollapsed && collapsedMenuPos
+                    ? { left: `${collapsedMenuPos.left}px`, bottom: `${collapsedMenuPos.bottom}px` }
+                    : undefined
+                }
+                className={`${
+                  isSidebarCollapsed
+                    ? 'fixed w-64 z-[120]'
+                    : 'absolute bottom-full left-2.5 right-2.5 mb-2 z-50'
+                } bg-white border border-indigo-100 rounded-2xl shadow-[0_18px_40px_-10px_rgba(15,23,42,0.18)] p-2 text-xs space-y-1`}
+              >
+                <div className="px-2.5 py-2 border-b border-slate-100">
+                  <p className="font-bold text-slate-900 truncate">
+                    {teacherProfile?.displayName || user?.displayName || 'Giáo viên'}
+                  </p>
+                  <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                    {user?.email || teacherProfile?.email}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAccountMenu(false);
+                    onOpenSettings();
+                  }}
+                  className="w-full px-2.5 py-2 rounded-xl text-left hover:bg-indigo-50/80 text-slate-700 font-medium flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                >
+                  <Settings className="w-3.5 h-3.5 text-[#6366F1] shrink-0" />
+                  <span>Cài đặt hồ sơ giảng dạy</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAccountMenu(false);
+                    handleOpenAuthModal();
+                  }}
+                  className="w-full px-2.5 py-2 rounded-xl text-left hover:bg-indigo-50/80 text-slate-700 font-medium flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-[#3B82F6] shrink-0" />
+                  <span>{isGoogleAuthenticated ? 'Thông tin tài khoản Google' : 'Đăng nhập Google'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setShowAccountMenu(false);
+                    await signOutUser();
+                  }}
+                  className="w-full px-2.5 py-2 rounded-xl text-left hover:bg-rose-50 text-rose-600 font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                >
+                  <LogOut className="w-3.5 h-3.5 shrink-0" />
+                  <span>Đăng xuất</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAccountMenu(false);
-                  onOpenSettings();
-                }}
-                className="w-full px-2.5 py-1.5 rounded-xl text-left hover:bg-indigo-50/80 text-slate-700 font-medium flex items-center gap-2 cursor-pointer"
-              >
-                <Settings className="w-3.5 h-3.5 text-[#6366F1]" />
-                <span>Cài đặt hồ sơ giảng dạy</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowAccountMenu(false);
-                  handleOpenAuthModal();
-                }}
-                className="w-full px-2.5 py-1.5 rounded-xl text-left hover:bg-indigo-50/80 text-slate-700 font-medium flex items-center gap-2 cursor-pointer"
-              >
-                <UserCheck className="w-3.5 h-3.5 text-[#3B82F6]" />
-                <span>{isGoogleAuthenticated ? 'Thông tin tài khoản Google' : 'Đăng nhập Google'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  setShowAccountMenu(false);
-                  await signOutUser();
-                }}
-                className="w-full px-2.5 py-1.5 rounded-xl text-left hover:bg-rose-50 text-rose-600 font-semibold flex items-center gap-2 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Đăng xuất</span>
-              </button>
-            </div>
-          )}
+            );
+
+            if (isSidebarCollapsed && typeof document !== 'undefined') {
+              return createPortal(menuContent, document.body);
+            }
+            return menuContent;
+          })()}
 
           {isAuthenticated && user ? (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <button
+                  ref={accountTriggerRef}
                   type="button"
                   onClick={() => setShowAccountMenu((p) => !p)}
                   title={`${teacherProfile?.displayName || user.displayName || 'Giáo viên'}`}
@@ -745,7 +827,7 @@ export function Sidebar({
           ) : (
             <button
               type="button"
-              onClick={handleOpenAuthModal}
+              onClick={() => handleOpenAuthModal()}
               title="Đăng nhập với Google"
               className={`w-full py-2 bg-white hover:bg-indigo-50/60 text-[#4F46E5] border border-indigo-200/90 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-2xs transition-all cursor-pointer btn-interactive ${
                 isSidebarCollapsed ? 'md:px-0 md:h-9' : 'px-3'

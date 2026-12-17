@@ -536,6 +536,7 @@ export function ExamDetailView() {
     loading?: boolean;
   } | null>(null);
   const [showIllustrationAdjustBox, setShowIllustrationAdjustBox] = useState(false);
+  const [showQuestionReviewBox, setShowQuestionReviewBox] = useState(false);
   const [staleImageQuestionIds, setStaleImageQuestionIds] = useState<Set<string>>(new Set());
 
   const [questionToDelete, setQuestionToDelete] = useState<QuestionItem | null>(null);
@@ -2520,7 +2521,10 @@ export function ExamDetailView() {
   const handleApproveExamFinal = async () => {
     const pending=pendingTeacherQuestions(displayedQuestions,displayedGradingGuide,activeExam.userId);
     if(pending.length){
-      showToast({type:'warning',title:`Còn ${pending.length} câu chưa được giáo viên thẩm định.`,description:'Mở mục Thẩm định từng câu, đối chiếu đáp án và xác nhận.'});return;
+      setAiTargetQuestionId(pending[0].id);
+      setIsAiPanelOpen(true);
+      setShowQuestionReviewBox(true);
+      showToast({type:'warning',title:`Còn ${pending.length} câu chưa được giáo viên thẩm định.`,description:'Đã mở nút Thẩm định câu trong mục Sửa từng câu để Thầy/Cô đối chiếu và xác nhận.'});return;
     }
     const targetCode = activeExamCode;
     const isCodeVariant = targetCode !== '101' && Boolean(activeCodeVariant);
@@ -3409,20 +3413,20 @@ export function ExamDetailView() {
       {!isFocusMode && (
         <header
           data-testid="smart-a4-top-toolbar"
-          className={`exam-editor-toolbar relative min-h-[50px] py-1 bg-white/95 backdrop-blur-md border-b border-indigo-100/90 px-2.5 lg:px-3 flex flex-nowrap items-center justify-between gap-1 shrink-0 select-none shadow-[0_2px_12px_-4px_rgba(99,102,241,0.06)] z-30 no-print transition-transform duration-200 ease-out ${
+          className={`exam-editor-toolbar relative h-[54px] min-h-[54px] bg-white/95 backdrop-blur-md border-b border-indigo-100/90 px-2.5 lg:px-3.5 flex flex-nowrap items-center justify-between gap-2 shrink-0 select-none shadow-[0_2px_12px_-4px_rgba(99,102,241,0.06)] z-30 no-print transition-opacity duration-200 ease-out ${
             isToolbarVisible
               ? 'opacity-100'
               : 'opacity-0 pointer-events-none'
           }`}
         >
         {/* Left: Back to Chat + Document Icon + Title + Status Popover Badge + Cloud Save */}
-        <div className="flex items-center gap-2 min-w-0 max-w-[360px] xl:max-w-[440px] shrink-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1 max-w-[440px]">
           <button
             type="button"
             onClick={toggleSidebar}
             title="Mở danh sách đề"
             aria-label="Mở danh sách đề"
-            className="p-1 text-slate-600 hover:text-[#6366F1] hover:bg-indigo-50 rounded-lg transition-colors shrink-0 flex md:hidden"
+            className="p-1.5 text-slate-600 hover:text-[#6366F1] hover:bg-indigo-50 rounded-lg transition-colors shrink-0 flex md:hidden cursor-pointer"
           >
             <PanelLeft className="w-4 h-4" />
           </button>
@@ -3431,18 +3435,18 @@ export function ExamDetailView() {
             type="button"
             onClick={() => setActiveView('chat')}
             title="Quay lại hội thoại Trợ lý tạo đề"
-            className="px-2 py-1 text-slate-600 hover:text-[#6366F1] hover:bg-indigo-50 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
+            className="px-2 py-1 text-slate-600 hover:text-[#6366F1] hover:bg-indigo-50 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors shrink-0 whitespace-nowrap cursor-pointer"
           >
-            <ChevronLeft className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Hội thoại</span>
+            <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden md:inline">Hội thoại</span>
           </button>
 
-          <div className="w-7 h-7 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200/80 text-[#3B82F6] flex items-center justify-center shadow-2xs shrink-0">
+          <div className="hidden sm:flex w-7 h-7 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200/80 text-[#3B82F6] items-center justify-center shadow-2xs shrink-0">
             <FileText className="w-3.5 h-3.5 text-[#3B82F6]" />
           </div>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
+          <div className="min-w-0 flex-1 flex flex-col justify-center">
+            <div className="flex items-center gap-1 min-w-0">
               {isRenamingTitle ? (
                 <input
                   type="text"
@@ -3465,22 +3469,22 @@ export function ExamDetailView() {
                     setTitleDraft(activeExam.title);
                     setIsRenamingTitle(true);
                   }}
-                  title="Nhấp để đổi tên đề kiểm tra bất kỳ lúc nào"
-                  className="font-extrabold text-[#0F172A] hover:text-[#3B82F6] text-xs sm:text-[13px] truncate text-left px-1 py-0.5 rounded-lg hover:bg-indigo-50/60 transition-colors flex items-center gap-1 group max-w-full cursor-pointer"
+                  title={`Nhấp để đổi tên: ${activeExam.title}`}
+                  className="font-bold text-[#0F172A] hover:text-[#2563EB] text-xs sm:text-[13px] leading-tight truncate text-left px-1 py-0.5 -mx-1 rounded-md hover:bg-indigo-50/60 transition-colors inline-flex items-center gap-1 group max-w-full min-w-0 cursor-pointer"
                 >
                   <span className="truncate">{activeExam.title}</span>
-                  <Edit2 className="w-3 h-3 text-slate-400 group-hover:text-[#3B82F6] shrink-0" />
+                  <Edit2 className="w-3 h-3 text-slate-400 group-hover:text-[#2563EB] shrink-0" />
                 </button>
               )}
             </div>
 
-            {/* Clickable Verification Status Badge with Popover */}
-            <div className="flex items-center gap-2 px-1 relative">
+            {/* Clean Single-Line Status Row: Approval Status Button + Subtle Divider + Sync/Guest Label */}
+            <div className="flex items-center gap-2 mt-0.5 min-w-0 flex-nowrap relative">
               {comprehensiveAudit.hasBlockingErrors || auditErrorCount > 0 ? (
                 <button
                   type="button"
                   onClick={() => setShowStatusPopover((p) => !p)}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 text-[10px] font-bold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-semibold leading-tight transition-colors shrink-0 whitespace-nowrap cursor-pointer"
                   title="Nhấp để xem chi tiết lỗi cần sửa"
                 >
                   <AlertTriangle className="w-3 h-3 text-rose-600 shrink-0" />
@@ -3490,7 +3494,7 @@ export function ExamDetailView() {
                 <button
                   type="button"
                   onClick={() => setShowStatusPopover((p) => !p)}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10px] font-bold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-[11px] font-semibold leading-tight transition-colors shrink-0 whitespace-nowrap cursor-pointer"
                   title={`Mã đề ${activeExamCode} đã được giáo viên phê duyệt`}
                 >
                   <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
@@ -3500,15 +3504,17 @@ export function ExamDetailView() {
                 <button
                   type="button"
                   onClick={() => setShowStatusPopover((p) => !p)}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[10px] font-bold transition-colors cursor-pointer"
-                  title="Đề đạt chuẩn kiểm định — Chờ giáo viên phê duyệt"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50/90 hover:bg-indigo-100 border border-indigo-200/90 text-indigo-700 text-[11px] font-semibold leading-tight transition-colors shrink-0 whitespace-nowrap cursor-pointer"
+                  title="Đề đạt chuẩn kiểm định — Nhấp để xem chi tiết và phê duyệt"
                 >
                   <CheckCircle2 className="w-3 h-3 text-indigo-600 shrink-0" />
                   <span>Chờ GV phê duyệt</span>
                 </button>
               )}
 
-              {/* Save status button */}
+              <span className="hidden lg:block h-3 w-px bg-slate-200 shrink-0" aria-hidden="true" />
+
+              {/* Save / Guest status label (gracefully truncates without colliding with status badge) */}
               <button
                 type="button"
                 data-testid="save-exam-btn"
@@ -3516,28 +3522,30 @@ export function ExamDetailView() {
                 onClick={() =>
                   saveExam(activeExam, { snapshotReason: 'Giáo viên lưu tài liệu thủ công' })
                 }
-                title={isGoogleAuthenticated?"Lưu tài liệu (Ctrl+S)":"Khách có bản nháp tạm trên thiết bị, không lưu lịch sử Google. Hãy tải đề trước khi rời trang."}
-                className="text-[10px] font-semibold text-slate-500 hover:text-slate-800 flex items-center gap-1 cursor-pointer"
+                title={
+                  isGoogleAuthenticated
+                    ? `Lưu tài liệu (Ctrl+S) — ${syncStatusLabel}`
+                    : 'Khách có bản nháp tạm trên thiết bị, không lưu lịch sử Google. Hãy tải đề trước khi rời trang.'
+                }
+                className="hidden lg:inline-flex items-center gap-1 min-w-0 max-w-full overflow-hidden text-[11px] font-medium text-slate-500 hover:text-slate-800 disabled:opacity-80 cursor-pointer"
               >
                 {isSavingDoc ? (
-                  <RefreshCw className="w-3 h-3 animate-spin text-[#3B82F6]" />
+                  <RefreshCw className="w-3 h-3 animate-spin text-[#3B82F6] shrink-0" />
                 ) : !isGoogleAuthenticated ? (
-                  <FileText className="w-3 h-3 text-slate-500" />
+                  <FileText className="w-3 h-3 text-slate-400 shrink-0" />
                 ) : cloudSyncStatus === 'synced' ? (
-                  <Cloud className="w-3 h-3 text-emerald-600" />
+                  <Cloud className="w-3 h-3 text-emerald-600 shrink-0" />
                 ) : (
-                  <CloudOff className="w-3 h-3 text-amber-600" />
+                  <CloudOff className="w-3 h-3 text-amber-600 shrink-0" />
                 )}
-                <span className="hidden sm:inline">
-                  {syncStatusLabel}
-                </span>
+                <span className="truncate">{syncStatusLabel}</span>
               </button>
 
               {/* Status Popover (Contains Mandatory AI Draft Notice + TT27 Breakdown) */}
               {showStatusPopover && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute left-0 top-full mt-1.5 w-80 bg-white border border-indigo-100 rounded-2xl shadow-xl p-3 z-50 text-xs space-y-2.5 animate-in fade-in zoom-in-95"
+                  className="absolute left-0 top-full mt-2 w-80 bg-white border border-indigo-100 rounded-2xl shadow-xl p-3 z-50 text-xs space-y-2.5 animate-in fade-in zoom-in-95"
                 >
                   <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
                     <span className="font-bold text-slate-800 flex items-center gap-1.5">
@@ -3716,13 +3724,13 @@ export function ExamDetailView() {
             </button>
           </div>
 
-          {/* Button: Tập trung (Focus Mode) */}
+          {/* Button: Tập trung (Focus Mode — hides below lg into Thêm menu to keep 1 single row) */}
           <button
             type="button"
             data-testid="toggle-focus-mode-btn"
             onClick={() => setIsFocusMode((v) => !v)}
             title={isFocusMode ? 'Thoát chế độ tập trung (Esc)' : 'Chế độ tập trung (Esc)'}
-            className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+            className={`hidden lg:flex px-2.5 py-1.5 rounded-xl border text-xs font-semibold items-center gap-1 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               isFocusMode
                 ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -3733,7 +3741,7 @@ export function ExamDetailView() {
             ) : (
               <Maximize2 className="w-3.5 h-3.5" />
             )}
-            <span className="hidden md:inline">{isFocusMode ? 'Thoát' : 'Tập trung'}</span>
+            <span>{isFocusMode ? 'Thoát' : 'Tập trung'}</span>
           </button>
 
           {/* Dropdown: "Thêm" Menu */}
@@ -3741,7 +3749,7 @@ export function ExamDetailView() {
             <button
               type="button"
               onClick={() => setIsMoreMenuOpen((v) => !v)}
-              className="px-2 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-2xs"
+              className="px-2 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-2xs whitespace-nowrap shrink-0"
               title="Các công cụ mở rộng"
             >
               <MoreHorizontal className="w-3.5 h-3.5" />
@@ -3751,8 +3759,39 @@ export function ExamDetailView() {
             {isMoreMenuOpen && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute right-0 top-full mt-1.5 w-56 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-50 text-xs space-y-1 animate-in fade-in zoom-in-95"
+                className="absolute right-0 top-full mt-1.5 w-60 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-50 text-xs space-y-1 animate-in fade-in zoom-in-95"
               >
+                {!isCurrentCodeApproved && (
+                  <button
+                    type="button"
+                    disabled={comprehensiveAudit.hasBlockingErrors}
+                    onClick={() => {
+                      setIsMoreMenuOpen(false);
+                      void handleApproveExamFinal();
+                    }}
+                    className="sm:hidden w-full text-left px-3 py-2 rounded-xl hover:bg-emerald-50 text-emerald-700 disabled:opacity-40 flex items-center gap-2 font-semibold"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Phê duyệt Mã đề {activeExamCode}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsFocusMode((v) => !v);
+                    setIsMoreMenuOpen(false);
+                  }}
+                  className="lg:hidden w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-slate-700 hover:text-[#6366F1] flex items-center gap-2 font-medium"
+                >
+                  {isFocusMode ? (
+                    <Minimize2 className="w-3.5 h-3.5 text-indigo-600" />
+                  ) : (
+                    <Maximize2 className="w-3.5 h-3.5 text-indigo-600" />
+                  )}
+                  <span>{isFocusMode ? 'Thoát chế độ tập trung' : 'Chế độ tập trung'}</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -3911,19 +3950,6 @@ export function ExamDetailView() {
       )}
 
       <DocumentFontNotice font={presentationPreferences.examFont}/>
-      {!isFocusMode && <details className="review-panel no-print shrink-0 px-4 py-2" data-testid="teacher-review-panel">
-        <summary className="cursor-pointer font-semibold">Thẩm định từng câu: {displayedQuestions.length-pendingTeacherQuestions(displayedQuestions,displayedGradingGuide,activeExam.userId).length}/{displayedQuestions.length} đã xác nhận</summary>
-        <p className="text-sm my-2">Kiểm tra tự động không thay thế giáo viên. Đối chiếu lời dẫn, hình, đáp án và biểu điểm trước khi xác nhận. Sửa nội dung sẽ yêu cầu duyệt lại. Vẫn có thể xuất bản nháp.</p>
-        <div className="max-h-52 overflow-auto space-y-2">{displayedQuestions.map(q=>{
-          const g=displayedGradingGuide.find(g=>g.questionId===q.id||g.questionOrder===q.order);
-          return <div key={q.id} className="border-b py-2 text-sm">
-            <button type="button" className="font-bold underline mr-3" onClick={()=>handleJumpToAuditTarget(q.id,q.order)}>Câu {q.order}</button>
-            <span>Tự động: {q.verifiedStatus || 'Chưa kiểm tra'}. {q.verificationNotes||''}</span>
-            <details className="my-1"><summary>Đối chiếu đáp án và biểu điểm</summary><p>{g?.answerSummary||'Thiếu đáp án'}</p><p className="whitespace-pre-wrap">{g?.detailedSolution}</p>{g?.rubricSteps?.map((step,i)=><p key={i}>{step.description} ({step.subScore} điểm)</p>)}</details>
-            <label className="flex items-center gap-2 min-h-11"><input type="checkbox" checked={isQuestionTeacherReviewed(q,g,activeExam.userId)} onChange={e=>void handleTeacherReviewQuestion(q,e.target.checked)} />Tôi đã kiểm tra nội dung, hình, đáp án và biểu điểm câu {q.order}.</label>
-          </div>;
-        })}</div>
-      </details>}
 
       {/* 3. Main Split Workspace: Centered A4 Paper Canvas + Collapsible Right AI Assistant Panel */}
       <div
@@ -5241,22 +5267,210 @@ export function ExamDetailView() {
                 className="fixed inset-x-0 bottom-0 max-h-[88vh] rounded-t-3xl z-50 lg:inset-y-0 lg:right-0 lg:left-auto lg:max-h-full lg:rounded-none lg:w-[var(--ai-panel-width)] lg:static lg:z-10 bg-white border-t lg:border-t-0 lg:border-l border-slate-200/90 flex flex-col shrink-0 shadow-2xl lg:shadow-none no-print relative">
                 <div onMouseDown={handleStartResizeAiPanel} title="Kéo để thay đổi chiều rộng" className="hidden lg:block absolute left-0 top-0 bottom-0 w-1.5 -ml-0.5 cursor-col-resize hover:bg-indigo-500/30 z-30" />
                 <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto my-2 lg:hidden"/>
-                <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
-                  <div className="min-w-0"><h3 className="font-bold text-sm text-slate-900">Sửa từng câu</h3><p className="text-xs text-slate-500">Mã {activeExamCode}{aiTargetQuestion?` · Câu ${aiTargetQuestion.order} · ${formatVietnameseDecimal(aiTargetQuestion.score)} điểm`:''}</p></div>
-                  <button type="button" onClick={()=>setIsAiPanelOpen(false)} title="Đóng công cụ thay câu" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"><X className="w-4 h-4"/></button>
-                </div>
-                <div className="px-3 py-2 border-b border-slate-100 flex gap-1.5 overflow-x-auto shrink-0" aria-label="Chọn câu cần thay">
-                  {displayedQuestions.map(q=><button key={q.id} type="button" onClick={()=>{setAiTargetQuestionId(q.id);setInlineActiveQuestionId(q.id)}} className={`min-w-8 h-8 px-1 rounded-lg text-xs font-bold border ${aiTargetQuestion?.id===q.id?'bg-indigo-600 text-white border-indigo-600':'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'}`} aria-label={`Sửa câu ${q.order}`}>{q.order}</button>)}
-                </div>
-                <div className="flex-1 overflow-y-auto p-3 space-y-3">
-                  {aiTargetQuestion? <>
-                    <div className="rounded-lg border border-slate-200 p-3 text-xs"><p className="font-semibold text-slate-900 mb-1">Câu {aiTargetQuestion.order} hiện tại · Mức {aiTargetQuestion.level}</p><MathText text={aiTargetQuestion.content}/></div>
-                    {activeExam.generationSource==='v6_bank'
-                      ? <QuestionStructureEditor key={`${activeExam.id}:${activeExamCode}:${aiTargetQuestion.id}:${activeExam.approvedMatrixVersion}`} exam={activeExam} question={aiTargetQuestion} activeCode={activeExamCode} onLoad={loadQuestionRevisionOptions} onPreview={previewQuestionStructure} onConfirm={confirmQuestionStructure}/>
-                      : <p className="p-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-600">Chỉ có thể thay câu theo YCCĐ – Mức độ – Dạng câu khi đề có nguồn ngân hàng V6 và ma trận hợp lệ.</p>}
-                  </>:<p className="text-xs text-slate-500">Chọn một câu trên trang đề hoặc từ dãy số phía trên.</p>}
-                </div>
-                <div className="p-3 border-t border-slate-100 text-[11px] text-slate-500">Mọi thay đổi cần Thầy/Cô xem trước và xác nhận ma trận. Không tự sửa các câu khác.</div>
+                {(() => {
+                  const pendingList = pendingTeacherQuestions(displayedQuestions, displayedGradingGuide, activeExam.userId);
+                  const reviewedCount = displayedQuestions.length - pendingList.length;
+                  const targetGrading = aiTargetQuestion
+                    ? displayedGradingGuide.find(
+                        (g) => g.questionId === aiTargetQuestion.id || g.questionOrder === aiTargetQuestion.order
+                      )
+                    : undefined;
+                  const isTargetReviewed = aiTargetQuestion
+                    ? isQuestionTeacherReviewed(aiTargetQuestion, targetGrading, activeExam.userId)
+                    : false;
+                  const nextPendingQuestion = pendingList.find((p) => p.id !== aiTargetQuestion?.id) || pendingList[0];
+
+                  return (
+                    <>
+                      <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+                        <div className="min-w-0">
+                          <h3 className="font-bold text-sm text-slate-900">Sửa từng câu</h3>
+                          <p className="text-xs text-slate-500 truncate">
+                            Mã {activeExamCode}
+                            {aiTargetQuestion
+                              ? ` · Câu ${aiTargetQuestion.order} · ${formatVietnameseDecimal(aiTargetQuestion.score)} điểm`
+                              : ''}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            data-testid="toggle-question-review-btn"
+                            onClick={() => setShowQuestionReviewBox((v) => !v)}
+                            title="Mở / đóng thẩm định từng câu"
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                              reviewedCount === displayedQuestions.length && displayedQuestions.length > 0
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                : showQuestionReviewBox
+                                ? 'bg-indigo-600 text-white border-indigo-600'
+                                : 'bg-indigo-50/70 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                            }`}
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                            <span>Thẩm định</span>
+                            <span className="tabular-nums opacity-90">
+                              ({reviewedCount}/{displayedQuestions.length})
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setIsAiPanelOpen(false)}
+                            title="Đóng công cụ thay câu"
+                            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="px-3 py-2 border-b border-slate-100 flex gap-1.5 overflow-x-auto shrink-0" aria-label="Chọn câu cần thay">
+                        {displayedQuestions.map((q) => {
+                          const qg = displayedGradingGuide.find((g) => g.questionId === q.id || g.questionOrder === q.order);
+                          const qReviewed = isQuestionTeacherReviewed(q, qg, activeExam.userId);
+                          const isCurrent = aiTargetQuestion?.id === q.id;
+                          return (
+                            <button
+                              key={q.id}
+                              type="button"
+                              onClick={() => {
+                                setAiTargetQuestionId(q.id);
+                                setInlineActiveQuestionId(q.id);
+                              }}
+                              className={`min-w-8 h-8 px-1.5 rounded-lg text-xs font-bold border inline-flex items-center justify-center gap-0.5 transition-colors cursor-pointer shrink-0 tabular-nums ${
+                                isCurrent
+                                  ? 'bg-indigo-600 text-white border-indigo-600'
+                                  : qReviewed
+                                  ? 'bg-emerald-50/80 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50'
+                              }`}
+                              aria-label={`Sửa câu ${q.order}${qReviewed ? ' (đã thẩm định)' : ''}`}
+                              title={`Câu ${q.order}${qReviewed ? ' — Đã thẩm định' : ' — Chưa thẩm định'}`}
+                            >
+                              <span>{q.order}</span>
+                              {qReviewed && (
+                                <Check className={`w-3 h-3 shrink-0 ${isCurrent ? 'text-emerald-200' : 'text-emerald-600'}`} />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+                        {aiTargetQuestion ? (
+                          <>
+                            {showQuestionReviewBox && (
+                              <section
+                                data-testid="teacher-review-panel"
+                                aria-label={`Thẩm định câu ${aiTargetQuestion.order}`}
+                                className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 space-y-2.5 text-xs"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                                    <ShieldCheck className={`w-4 h-4 shrink-0 ${isTargetReviewed ? 'text-emerald-600' : 'text-indigo-600'}`} />
+                                    <span>Thẩm định câu {aiTargetQuestion.order}</span>
+                                  </div>
+                                  <span
+                                    className={`text-[11px] font-semibold ${
+                                      isTargetReviewed ? 'text-emerald-700' : 'text-amber-700'
+                                    }`}
+                                  >
+                                    {isTargetReviewed ? 'Đã xác nhận' : 'Chưa xác nhận'}
+                                  </span>
+                                </div>
+
+                                <p className="text-[11px] text-slate-600 leading-relaxed">
+                                  <strong className="text-slate-800">Tự động:</strong>{' '}
+                                  {aiTargetQuestion.verifiedStatus || 'Chưa kiểm tra'}
+                                  {aiTargetQuestion.verificationNotes ? ` · ${aiTargetQuestion.verificationNotes}` : ''}
+                                </p>
+
+                                <div className="rounded-lg bg-white border border-slate-200 p-2.5 space-y-1.5 text-[11px] text-slate-700">
+                                  <p className="font-bold text-slate-900">Đối chiếu đáp án & biểu điểm</p>
+                                  <p>
+                                    <span className="font-semibold text-slate-600">Đáp án: </span>
+                                    {targetGrading?.answerSummary ? (
+                                      <MathText text={targetGrading.answerSummary} />
+                                    ) : (
+                                      <span className="text-rose-600 font-semibold">Thiếu đáp án</span>
+                                    )}
+                                  </p>
+                                  {targetGrading?.detailedSolution && (
+                                    <p className="whitespace-pre-wrap text-slate-600 leading-relaxed">
+                                      <MathText text={targetGrading.detailedSolution} />
+                                    </p>
+                                  )}
+                                  {targetGrading?.rubricSteps && targetGrading.rubricSteps.length > 0 && (
+                                    <ul className="space-y-1 pt-1 border-t border-slate-100">
+                                      {targetGrading.rubricSteps.map((step, i) => (
+                                        <li key={i} className="flex items-start justify-between gap-2">
+                                          <span>{step.description}</span>
+                                          <span className="font-semibold text-slate-800 shrink-0 tabular-nums">
+                                            {formatVietnameseDecimal(step.subScore)} đ
+                                          </span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                </div>
+
+                                <label className="flex items-start gap-2 rounded-lg bg-white border border-indigo-100 p-2.5 cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                                  <input
+                                    type="checkbox"
+                                    checked={isTargetReviewed}
+                                    onChange={(e) => void handleTeacherReviewQuestion(aiTargetQuestion, e.target.checked)}
+                                    className="mt-0.5 accent-emerald-600 cursor-pointer"
+                                  />
+                                  <span className="text-slate-800 font-medium leading-snug">
+                                    Tôi đã kiểm tra nội dung, hình, đáp án và biểu điểm câu {aiTargetQuestion.order}.
+                                  </span>
+                                </label>
+
+                                {pendingList.length > 0 && nextPendingQuestion && nextPendingQuestion.id !== aiTargetQuestion.id && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setAiTargetQuestionId(nextPendingQuestion.id);
+                                      setInlineActiveQuestionId(nextPendingQuestion.id);
+                                      handleJumpToAuditTarget(nextPendingQuestion.id, nextPendingQuestion.order);
+                                    }}
+                                    className="w-full py-1.5 px-2.5 rounded-lg bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-700 font-semibold text-[11px] transition-colors cursor-pointer"
+                                  >
+                                    Chuyển sang câu chưa thẩm định tiếp theo (Câu {nextPendingQuestion.order})
+                                  </button>
+                                )}
+                              </section>
+                            )}
+
+                            <div className="rounded-lg border border-slate-200 p-3 text-xs">
+                              <p className="font-semibold text-slate-900 mb-1">
+                                Câu {aiTargetQuestion.order} hiện tại · Mức {aiTargetQuestion.level}
+                              </p>
+                              <MathText text={aiTargetQuestion.content} />
+                            </div>
+                            {activeExam.generationSource === 'v6_bank' ? (
+                              <QuestionStructureEditor
+                                key={`${activeExam.id}:${activeExamCode}:${aiTargetQuestion.id}:${activeExam.approvedMatrixVersion}`}
+                                exam={activeExam}
+                                question={aiTargetQuestion}
+                                activeCode={activeExamCode}
+                                onLoad={loadQuestionRevisionOptions}
+                                onPreview={previewQuestionStructure}
+                                onConfirm={confirmQuestionStructure}
+                              />
+                            ) : (
+                              <p className="p-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-600">
+                                Chỉ có thể thay câu theo YCCĐ – Mức độ – Dạng câu khi đề có nguồn ngân hàng V6 và ma trận hợp lệ.
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <p className="text-xs text-slate-500">Chọn một câu trên trang đề hoặc từ dãy số phía trên.</p>
+                        )}
+                      </div>
+                      <div className="p-3 border-t border-slate-100 text-[11px] text-slate-500">
+                        Mọi thay đổi cần Thầy/Cô xem trước và xác nhận ma trận. Không tự sửa các câu khác.
+                      </div>
+                    </>
+                  );
+                })()}
               </motion.aside>
             </>
           )}

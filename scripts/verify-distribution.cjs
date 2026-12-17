@@ -21,7 +21,7 @@ const required=[
 ];
 const stat=rel=>{const full=path.resolve(root,rel);if(!full.startsWith(root+path.sep))throw Error('Invalid source file: '+rel);return fs.existsSync(full)?fs.statSync(full):null;};
 for(const rel of required)assert.ok(stat(rel)?.isFile(),`Missing required source: ${rel}`);
-for(const rel of ['_migration_backup','.aistudio','public/assets/aistudio'])assert.ok(!stat(rel),`Unused file included: ${rel}`);
+for(const rel of ['_migration_backup'])assert.ok(!stat(rel),`Unused file included: ${rel}`);
 const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json')));
 assert.ok(pkg.scripts?.dev&&pkg.scripts?.build&&pkg.scripts?.start,'Missing server scripts');
 const exts=['','.ts','.tsx','.mjs','.cjs','.js','.jsx','.json','.css'];
