@@ -1,0 +1,538 @@
+{
+  "schemaVersion": "math4-official-source-register/1",
+  "retrievalDate": "2026-12-14",
+  "limits": "Khảo sát có chọn lọc; không phải toàn bộ trường. Không nhập ma trận ngoài GDPT 2018 hoặc chưa đọc; không coi tỷ lệ là bắt buộc. Ma trận tổng hợp không mang tên trường.",
+  "sources": [
+    {
+      "id": "GK1-ESCHOOL-2526",
+      "period": "mid_term_hk1",
+      "school": "TH E-School Thạnh Mỹ Lợi",
+      "schoolYear": "2025–2026",
+      "url": "https://theschooltml.hcm.edu.vn/cong-khai/ke-hoach-kiem-tra-dinh-ki-giua-hoc-ki-i-nam-hoc-2025-2026/ctmb/137374/1355492",
+      "kind": "school_plan_illustrative_matrix",
+      "accessStatus": "read_matrix",
+      "notes": "Mục 4.2: ví dụ minh họa; không phải ma trận riêng của đề đã duyệt. Đối chiếu bộ sách và tiến độ trước khi dùng.",
+      "autoActivate": false,
+      "durationMinutes": 35,
+      "tnPoints": 3,
+      "tlPoints": 7,
+      "levelPoints": [
+        5,
+        3,
+        2
+      ],
+      "matrixRows": [
+        {
+          "strand": "number",
+          "levelCounts": [
+            4,
+            2,
+            1
+          ],
+          "levelPoints": [
+            4,
+            2,
+            2
+          ]
+        },
+        {
+          "strand": "geometry_measurement",
+          "levelCounts": [
+            1,
+            1,
+            0
+          ],
+          "levelPoints": [
+            0.5,
+            1,
+            0
+          ]
+        },
+        {
+          "strand": "data",
+          "levelCounts": [
+            1,
+            0,
+            0
+          ],
+          "levelPoints": [
+            0.5,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GK1-HOVANHUE-2425",
+      "period": "mid_term_hk1",
+      "school": "TH Hồ Văn Huê",
+      "schoolYear": "2024–2025",
+      "url": "https://fileth.hcm.edu.vn/data/doc/2024/thhovanhue/ke-hoach-kiem-tra-danh-gia-dinh-ki-giua-hoc-ki-i-nam-hoc-2024-2025_2810202414.pdf#page=3",
+      "kind": "school_plan",
+      "accessStatus": "read_text",
+      "notes": "Tỷ trọng tham khảo; hoạt động trải nghiệm có thể lồng ghép. Không phải các ô ma trận đề cụ thể. Ảnh PDF chưa truy xuất được.",
+      "autoActivate": false,
+      "durationMinutes": 40,
+      "tnPoints": 3,
+      "tlPoints": 7,
+      "levelPoints": [
+        5,
+        3,
+        2
+      ],
+      "strandPercent": {
+        "number": 75,
+        "geometry_measurement": 15,
+        "data": 5,
+        "experience": 5
+      }
+    },
+    {
+      "id": "CK1-TQT-2526",
+      "period": "final_term_hk1",
+      "school": "TH Trần Quốc Toản, Quận 5",
+      "schoolYear": "2025–2026",
+      "url": "https://fileth.hcm.edu.vn/data/doc/2025/thtranquoctoanq5/2025_11/17/tqtkh-ktdk-hki-2025-2026_1711202514.pdf",
+      "kind": "school_plan",
+      "accessStatus": "read_text",
+      "notes": "Phạm vi theo kế hoạch trường; không tự ánh xạ sang bài KNTT. Tỷ trọng ở bảng hướng dẫn, không phải ma trận chi tiết đã duyệt; ảnh PDF chưa truy xuất được.",
+      "autoActivate": false,
+      "durationMinutes": 40,
+      "tnPoints": 3,
+      "tlPoints": 7,
+      "levelPoints": [
+        5,
+        3,
+        2
+      ],
+      "strandPercent": {
+        "number": 45,
+        "geometry_measurement": 45,
+        "data": 5,
+        "experience": 5
+      }
+    },
+    {
+      "id": "CK1-LTR-2324",
+      "period": "final_term_hk1",
+      "school": "TH Lê Thị Riêng (website đăng văn bản Phòng GDĐT)",
+      "schoolYear": "2023–2024",
+      "url": "https://fileth.hcm.edu.vn/data/doc/2023/thlethirieng/2023_12/19/hd-kiemtra-dinh-ki-hk1-tih-121920230445131912202317_1912202317.pdf#page=3",
+      "kind": "official_guidance",
+      "accessStatus": "read_text",
+      "notes": "Phụ lục hướng dẫn tỷ lệ mức độ lớp 1–4, không phải ma trận riêng của trường.",
+      "autoActivate": false,
+      "levelPoints": [
+        5,
+        3,
+        2
+      ]
+    },
+    {
+      "id": "GK2-PNL-2526",
+      "period": "mid_term_hk2",
+      "school": "TH Phạm Ngũ Lão",
+      "schoolYear": "2025–2026",
+      "url": "https://fileth.hcm.edu.vn/data/doc/2026/thphamngulao/2026_3/5/54-kh-to-chuc-ktdk-giua-hk-ii-25-26_5320268.pdf",
+      "kind": "school_plan_illustrative_matrix",
+      "accessStatus": "read_text",
+      "notes": "Hướng dẫn giữa HKII, ví dụ phân bố 80/15/5. Không áp tỷ trọng cuối năm cho giữa kỳ. Ảnh PDF chưa truy xuất được.",
+      "autoActivate": false,
+      "tnPoints": 3,
+      "tlPoints": 7,
+      "levelPoints": [
+        5,
+        3,
+        2
+      ],
+      "illustrativeStrandPercent": {
+        "number": 80,
+        "geometry_measurement": 15,
+        "data": 5
+      }
+    },
+    {
+      "id": "CK2-LHP-2425",
+      "period": "final_term_hk2",
+      "school": "TH Lê Hồng Phong, Hà Đông",
+      "schoolYear": "2024–2025",
+      "url": "https://c1lehongphong.phuonghadong.edu.vn/laws/detail/KE-HOACH-KIEM-TRA-CUOI-HK2-NAM-HOC-2024-2025-29/?download=1&id=8",
+      "kind": "published_exam_and_matrix",
+      "accessStatus": "read_matrix_with_inconsistency",
+      "notes": "Đọc đủ 4 trang; trang 4 ghi tổng 11 nhưng đề có 12 câu/bài chính. Điểm mức công bố 2/5/3 không khớp phép cộng từ câu/bài theo nhãn. Giữ nguyên nguồn, không nhập làm cấu hình chạy.",
+      "autoActivate": false,
+      "durationMinutes": 40,
+      "tnPoints": 4,
+      "tlPoints": 6,
+      "tnCount": 8,
+      "tlCount": 4,
+      "reportedMatrixLevelCounts": [
+        4,
+        5,
+        2
+      ],
+      "reportedMatrixLevelPoints": [
+        2,
+        5,
+        3
+      ],
+      "recomputedLevelPoints": [
+        2.5,
+        6.5,
+        1
+      ],
+      "matrixRows": [
+        {
+          "topic": "Phân số: tối giản, so sánh",
+          "M1": [
+            "C1",
+            "C2",
+            "C3"
+          ]
+        },
+        {
+          "topic": "Thống kê, trung bình cộng",
+          "M2": [
+            "C4",
+            "C5"
+          ]
+        },
+        {
+          "topic": "Tỉ số, chu vi, toán tuổi",
+          "M2": [
+            "C6",
+            "C7"
+          ],
+          "M3": [
+            "C8"
+          ]
+        },
+        {
+          "topic": "Phép tính phân số",
+          "M2": [
+            "B1"
+          ]
+        },
+        {
+          "topic": "Đổi đơn vị đo",
+          "M1": [
+            "B2"
+          ]
+        },
+        {
+          "topic": "Toán có lời văn",
+          "M2": [
+            "B3"
+          ]
+        },
+        {
+          "topic": "Biểu thức hợp lý",
+          "M3": [
+            "B4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CK1-TL-2425",
+      "period": "final_term_hk1",
+      "school": "TH Tiên Lãng",
+      "schoolYear": "2024–2025",
+      "url": "https://thtienlang.haiphong.edu.vn/tin-tuc-su-kien/ma-tran-de-kiem-tra-toan-12345-cuoi-hoc-ky-i-nam-hoc-2024-2025/ctmb/4119/339083",
+      "kind": "publication_index",
+      "accessStatus": "attachment_not_verified",
+      "notes": "Chỉ xác minh trang công bố; chưa đọc bảng/tệp gốc. Không nhập số liệu.",
+      "autoActivate": false
+    },
+    {
+      "id": "CK1-MD",
+      "period": "final_term_hk1",
+      "school": "TH Minh Đức, Tiên Lãng",
+      "schoolYear": "chưa xác nhận",
+      "url": "https://thminhductienlang.haiphong.edu.vn/cong-khai/ma-tran-de-thi-hoc-ki-i-mon-toan-4/ctfull/20559/299955",
+      "kind": "publication_index",
+      "accessStatus": "attachment_not_verified",
+      "notes": "Chỉ xác minh trang công bố; chưa đọc bảng/tệp gốc. Không nhập số liệu.",
+      "autoActivate": false
+    },
+    {
+      "id": "GK2-MD",
+      "period": "mid_term_hk2",
+      "school": "TH Minh Đức, Tiên Lãng",
+      "schoolYear": "chưa xác nhận",
+      "url": "https://thminhductienlang.haiphong.edu.vn/de-kiem-tra/ma-tran-de-kiem-tra-giua-hoc-ki-ii-khoi-4/ctmb/29115/348266",
+      "kind": "publication_index",
+      "accessStatus": "attachment_not_verified",
+      "notes": "Chỉ xác minh trang công bố; chưa đọc bảng/tệp gốc. Không nhập số liệu.",
+      "autoActivate": false
+    },
+    {
+      "id": "GK2-TM-2526",
+      "period": "mid_term_hk2",
+      "school": "TH Tiên Minh",
+      "schoolYear": "2025–2026",
+      "url": "https://thtienminh.haiphong.edu.vn/tai-nguyen/ma-tran-de-kiem-tra-giua-hoc-ki-ii-lop-4-nam-hoc-2025-2026/ctfull/4089/639113",
+      "kind": "publication_index",
+      "accessStatus": "attachment_not_verified",
+      "notes": "Chỉ xác minh trang công bố; chưa đọc bảng/tệp gốc. Không nhập số liệu.",
+      "autoActivate": false
+    },
+    {
+      "id": "CK2-TM-2526",
+      "period": "final_term_hk2",
+      "school": "TH Tiên Minh",
+      "schoolYear": "2025–2026",
+      "url": "https://thtienminh.haiphong.edu.vn/tai-nguyen/ma-tran-de-kiem-tra-cuoi-hoc-ki-ii-lop-4-nam-hoc-2025-2026/ctfull/4089/639111",
+      "kind": "publication_index",
+      "accessStatus": "attachment_not_verified",
+      "notes": "Chỉ xác minh trang công bố; chưa đọc bảng/tệp gốc. Không nhập số liệu.",
+      "autoActivate": false
+    },
+    {
+      "id": "GK2-DH-2526",
+      "period": "mid_term_hk2",
+      "school": "TH Đồng Hòa",
+      "schoolYear": "2025–2026",
+      "url": "https://thdonghoa.haiphong.edu.vn/de-kiem-tra/de-kiem-tra-giua-hoc-ki-2-mon-toan-lop-4-nam-hoc-2025-2026/ctmb/18909/681973",
+      "kind": "publication_index",
+      "accessStatus": "attachment_not_verified",
+      "notes": "Chỉ xác minh trang công bố; chưa đọc bảng/tệp gốc. Không nhập số liệu.",
+      "autoActivate": false
+    },
+    {
+      "id": "GK1-BARIA-2425",
+      "period": "mid_term_hk1",
+      "school": "Phòng GDĐT TP Bà Rịa",
+      "schoolYear": "2024–2025",
+      "url": "https://storage-edu.vnpt.vn/edu-vtu/411/Thongbao/ma-tran-de-kiem-tra-ghki-mon-toan-k4-5-nh-2024-2025.pdf#page=1",
+      "kind": "district_matrix",
+      "accessStatus": "read_matrix",
+      "notes": "Trang 1: 10 câu, mỗi câu 1 điểm; có thể bố trí 5 TN/5 TL. Một số chủ đề học khác tiến độ KNTT trong ngân hàng; không tự nhập.",
+      "autoActivate": false,
+      "questionCount": 10,
+      "levelPoints": [
+        5,
+        3,
+        2
+      ],
+      "matrixRows": [
+        {
+          "topic": "Cấu tạo, đọc viết số, chẵn lẻ",
+          "levelPoints": [
+            2,
+            0,
+            0
+          ]
+        },
+        {
+          "topic": "Phép tính, biểu thức",
+          "levelPoints": [
+            0,
+            2,
+            0
+          ]
+        },
+        {
+          "topic": "So sánh, làm tròn",
+          "levelPoints": [
+            1,
+            0,
+            0
+          ]
+        },
+        {
+          "topic": "Rút về đơn vị, trung bình cộng",
+          "levelPoints": [
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "topic": "Đo lường, đo góc",
+          "levelPoints": [
+            1,
+            0,
+            0
+          ]
+        },
+        {
+          "topic": "Góc, vuông góc, song song",
+          "levelPoints": [
+            1,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CK1-BARIA-2324",
+      "period": "final_term_hk1",
+      "school": "Phòng GDĐT TP Bà Rịa",
+      "schoolYear": "2023–2024",
+      "url": "https://storage-vnportal.vnpt.vn/edu-vtu/542/TB/ma-tran-de-kiem-tra-hki-mon-toan-nh-2023-2024.pdf#page=4",
+      "kind": "district_matrix",
+      "accessStatus": "read_matrix",
+      "notes": "Trang 4. Tiến độ nguồn có nội dung khác phạm vi 1–37 của KNTT; không áp nguyên xi.",
+      "autoActivate": false,
+      "tnCount": 5,
+      "tlCount": 5,
+      "tnPoints": 5,
+      "tlPoints": 5,
+      "levelPoints": [
+        5,
+        3,
+        2
+      ],
+      "cellOrder": [
+        "M1TN",
+        "M1TL",
+        "M2TN",
+        "M2TL",
+        "M3TN",
+        "M3TL"
+      ],
+      "matrixRows": [
+        {
+          "strand": "number",
+          "cellPoints": [
+            2,
+            2,
+            1,
+            1,
+            0,
+            1
+          ]
+        },
+        {
+          "strand": "geometry_measurement",
+          "cellPoints": [
+            1,
+            0,
+            0,
+            1,
+            1,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "GK2-BARIA-2324",
+      "period": "mid_term_hk2",
+      "school": "Phòng GDĐT TP Bà Rịa",
+      "schoolYear": "2023–2024",
+      "url": "https://storage-edu.vnpt.vn/edu-vtu/549/hut/ma-tran-de-kt-giua-hkii-mon-toan-nh-23-24.pdf#page=1",
+      "kind": "district_matrix",
+      "accessStatus": "read_matrix",
+      "notes": "Trang 1: 7 điểm phân số, có phép cộng/trừ phân số đã học theo tiến độ nguồn. Không tương thích trực tiếp với phạm vi KNTT mặc định đến bài 59; lưu tham khảo, không ép giảm hoặc tăng điểm cho mọi trường.",
+      "autoActivate": false,
+      "tnCount": 5,
+      "tlCount": 5,
+      "tnPoints": 5,
+      "tlPoints": 5,
+      "levelPoints": [
+        5,
+        3,
+        2
+      ],
+      "cellOrder": [
+        "M1TN",
+        "M1TL",
+        "M2TN",
+        "M2TL",
+        "M3TN",
+        "M3TL"
+      ],
+      "matrixRows": [
+        {
+          "strand": "number",
+          "cellPoints": [
+            2,
+            2,
+            1,
+            1,
+            0,
+            1
+          ]
+        },
+        {
+          "strand": "geometry_measurement",
+          "cellPoints": [
+            1,
+            0,
+            0,
+            1,
+            1,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CK2-BARIA-2324",
+      "period": "final_term_hk2",
+      "school": "Phòng GDĐT TP Bà Rịa",
+      "schoolYear": "2023–2024",
+      "url": "https://storage-edu.vnpt.vn/edu-vtu/411/Matran/ma-tran-de-kt-mon-toan-cuoi-nam-hoc-2023-2024.pdf#page=4",
+      "kind": "district_matrix",
+      "accessStatus": "read_matrix",
+      "notes": "Trang 4: ma trận cấp quản lý, không phải đề của một trường cụ thể; giữ phân bố gốc để tham khảo.",
+      "autoActivate": false,
+      "tnCount": 5,
+      "tlCount": 5,
+      "tnPoints": 5,
+      "tlPoints": 5,
+      "levelPoints": [
+        5,
+        3,
+        2
+      ],
+      "cellOrder": [
+        "M1TN",
+        "M1TL",
+        "M2TN",
+        "M2TL",
+        "M3TN",
+        "M3TL"
+      ],
+      "matrixRows": [
+        {
+          "strand": "number",
+          "cellPoints": [
+            2,
+            1,
+            1,
+            1,
+            0,
+            1
+          ]
+        },
+        {
+          "strand": "geometry_measurement",
+          "cellPoints": [
+            1,
+            0,
+            1,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "strand": "data",
+          "cellPoints": [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  ]
+}

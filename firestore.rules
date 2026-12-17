@@ -1,0 +1,302 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null &&
+        request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Server-managed System Administrators (Item 40: No hardcoded admin email in source or rules)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Teacher User Profiles
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().displayName is string && incoming().displayName.size() <= 128 &&
+        !('role' in incoming()) &&
+        !('isAdmin' in incoming());
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().displayName is string && incoming().displayName.size() <= 128 &&
+        !incoming().diff(existing()).affectedKeys().hasAny(['role', 'isAdmin']);
+      allow delete: if false;
+    }
+
+    // Encrypted Per-Teacher Gemini API Key Vault (owner-only, encrypted server-side)
+    match /user_ai_keys/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create, update: if isValidId(userId) && isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().encryptedApiKey is string &&
+        incoming().encryptedApiKey.size() >= 20 &&
+        incoming().encryptedApiKey.size() <= 1024 &&
+        incoming().keyLast4 is string &&
+        incoming().keyLast4.size() <= 8 &&
+        incoming().connected is bool;
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // Connection health check endpoint
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Server-Verified Approved Matrices (Item 1)
+    match /approved_matrices/{examId} {
+      allow get: if isValidId(examId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(examId) && isSignedIn() &&
+        incoming().userId == request.auth.uid &&
+        incoming().approvedMatrixHash is string &&
+        incoming().approvedMatrixVersion is number;
+      allow update: if isValidId(examId) && isSignedIn() &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().approvedMatrixHash is string &&
+        incoming().approvedMatrixVersion is number;
+      allow delete: if isValidId(examId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
+    }
+
+    // Separated Image Asset Metadata & Storage References (Item 18)
+    match /exam_assets/{assetId} {
+      allow get: if isValidId(assetId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(assetId) && isSignedIn() &&
+        incoming().userId == request.auth.uid;
+      allow update: if isValidId(assetId) && isSignedIn() &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId;
+      allow delete: if isValidId(assetId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
+    }
+
+    // Separated Personal Question Bank Collection (Item 19)
+    match /question_bank/{itemId} {
+      allow get: if isValidId(itemId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(itemId) && isSignedIn() &&
+        incoming().userId == request.auth.uid;
+      allow update: if isValidId(itemId) && isSignedIn() &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId;
+      allow delete: if isValidId(itemId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
+    }
+
+    // Personalized Grade 4 Math Exams
+    match /exams/{examId} {
+      allow get: if isValidId(examId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(examId) && isSignedIn() &&
+        incoming().userId == request.auth.uid &&
+        incoming().title is string && incoming().title.size() <= 256;
+      allow update: if isValidId(examId) && isSignedIn() &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().title is string && incoming().title.size() <= 256;
+      allow delete: if isValidId(examId) && isSignedIn() && (resource == null || existing().userId == request.auth.uid);
+
+      // Separated Version Snapshots Subcollection
+      match /versions/{versionId} {
+        allow get: if isValidId(versionId) && isSignedIn() &&
+          (
+            resource == null ||
+            resource.data.userId == request.auth.uid ||
+            (exists(/databases/$(database)/documents/exams/$(examId)) &&
+             get(/databases/$(database)/documents/exams/$(examId)).data.userId == request.auth.uid)
+          );
+        allow list: if isSignedIn() &&
+          (
+            resource.data.userId == request.auth.uid ||
+            (exists(/databases/$(database)/documents/exams/$(examId)) &&
+             get(/databases/$(database)/documents/exams/$(examId)).data.userId == request.auth.uid)
+          );
+        allow create: if isValidId(versionId) && isSignedIn() &&
+          incoming().userId == request.auth.uid &&
+          (!exists(/databases/$(database)/documents/exams/$(examId)) ||
+           get(/databases/$(database)/documents/exams/$(examId)).data.userId == request.auth.uid);
+        allow update: if isValidId(versionId) && isSignedIn() &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId;
+        allow delete: if isValidId(versionId) && isSignedIn() &&
+          (
+            resource == null ||
+            resource.data.userId == request.auth.uid ||
+            (exists(/databases/$(database)/documents/exams/$(examId)) &&
+             get(/databases/$(database)/documents/exams/$(examId)).data.userId == request.auth.uid)
+          );
+      }
+    }
+
+    // Shared Community Grade 4 Math Exams (Items 14, 15, 16)
+    match /community_exams/{examId} {
+      // Item 14: Pending/rejected exams are ONLY readable by their author or an admin
+      allow get: if isValidId(examId) && isSignedIn() &&
+        (
+          resource == null ||
+          existing().moderationStatus == 'approved' ||
+          existing().authorUid == request.auth.uid ||
+          isAdmin()
+        );
+      allow list: if isSignedIn() &&
+        (
+          resource.data.moderationStatus == 'approved' ||
+          resource.data.authorUid == request.auth.uid ||
+          isAdmin()
+        );
+
+      // Item 15 & Item 10: New submissions must start as 'pending' with zeroed counters unless created by admin
+      allow create: if isValidId(examId) && isSignedIn() &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().title is string && incoming().title.size() > 0 && incoming().title.size() <= 256 &&
+        incoming().totalPoints == 10 &&
+        (
+          isAdmin() ||
+          (
+            incoming().moderationStatus == 'pending' &&
+            incoming().likesCount == 0 &&
+            incoming().savesCount == 0 &&
+            (!('reportsCount' in incoming()) || incoming().reportsCount == 0) &&
+            (!('comments' in incoming()) || incoming().comments.size() == 0)
+          )
+        );
+
+      // Item 10: Prevent users from directly mutating likesCount, savesCount, comments, and reportsCount
+      // without verified subcollection records (/likes/{uid}, /saves/{uid}, /comments/{id}, /reports/{uid}).
+      allow update: if isValidId(examId) && isSignedIn() &&
+        (
+          isAdmin() ||
+          (
+            existing().authorUid == request.auth.uid &&
+            existing().moderationStatus != 'approved' &&
+            incoming().authorUid == existing().authorUid &&
+            incoming().title is string && incoming().title.size() > 0 && incoming().title.size() <= 256 &&
+            incoming().moderationStatus == 'pending' &&
+            incoming().likesCount == existing().likesCount &&
+            incoming().savesCount == existing().savesCount &&
+            incoming().comments == existing().comments
+          ) ||
+          (
+            incoming().authorUid == existing().authorUid &&
+            incoming().moderationStatus == existing().moderationStatus &&
+            incoming().examPayload == existing().examPayload &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'likedByUids', 'savesCount', 'comments', 'reportsCount', 'updatedAt']) &&
+            (
+              !incoming().diff(existing()).affectedKeys().hasAny(['likesCount', 'likedByUids']) ||
+              (
+                incoming().likedByUids is list &&
+                incoming().likesCount == incoming().likedByUids.size() &&
+                (
+                  (
+                    incoming().likesCount == existing().likesCount + 1 &&
+                    (request.auth.uid in incoming().likedByUids) &&
+                    existsAfter(/databases/$(database)/documents/community_exams/$(examId)/likes/$(request.auth.uid))
+                  ) ||
+                  (
+                    incoming().likesCount == existing().likesCount - 1 &&
+                    !(request.auth.uid in incoming().likedByUids) &&
+                    !existsAfter(/databases/$(database)/documents/community_exams/$(examId)/likes/$(request.auth.uid))
+                  )
+                )
+              )
+            ) &&
+            (
+              !incoming().diff(existing()).affectedKeys().hasAny(['savesCount']) ||
+              (
+                incoming().savesCount == existing().savesCount + 1 &&
+                existsAfter(/databases/$(database)/documents/community_exams/$(examId)/saves/$(request.auth.uid))
+              )
+            ) &&
+            (
+              !incoming().diff(existing()).affectedKeys().hasAny(['comments']) ||
+              (
+                incoming().comments is list &&
+                incoming().comments.size() <= 50 &&
+                incoming().comments.size() > 0 &&
+                incoming().comments[0].userId == request.auth.uid &&
+                incoming().comments[0].text is string &&
+                incoming().comments[0].text.size() > 0 &&
+                incoming().comments[0].text.size() <= 1000 &&
+                existsAfter(/databases/$(database)/documents/community_exams/$(examId)/comments/$(incoming().comments[0].id))
+              )
+            ) &&
+            (
+              !incoming().diff(existing()).affectedKeys().hasAny(['reportsCount']) ||
+              (
+                incoming().reportsCount == (existing().reportsCount == null ? 1 : existing().reportsCount + 1) &&
+                !exists(/databases/$(database)/documents/community_exams/$(examId)/reports/$(request.auth.uid)) &&
+                existsAfter(/databases/$(database)/documents/community_exams/$(examId)/reports/$(request.auth.uid))
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(examId) && isSignedIn() &&
+        (resource == null || existing().authorUid == request.auth.uid || isAdmin());
+
+      // Subcollection for verified per-user likes (Item 10)
+      match /likes/{likeUserId} {
+        allow get, list: if isSignedIn();
+        allow create, update: if isSignedIn() && request.auth.uid == likeUserId && incoming().userId == request.auth.uid;
+        allow delete: if isSignedIn() && request.auth.uid == likeUserId;
+      }
+
+      // Subcollection for verified per-user saves (Item 10)
+      match /saves/{saveUserId} {
+        allow get: if isSignedIn() && (request.auth.uid == saveUserId || isAdmin());
+        allow create, update: if isSignedIn() && request.auth.uid == saveUserId && incoming().userId == request.auth.uid;
+      }
+
+      // Subcollection for verified authenticated comments (Item 10)
+      match /comments/{commentId} {
+        allow get, list: if isSignedIn();
+        allow create: if isValidId(commentId) && isSignedIn() &&
+          incoming().userId == request.auth.uid &&
+          incoming().text is string && incoming().text.size() > 0 && incoming().text.size() <= 1000;
+        allow update: if isValidId(commentId) && isSignedIn() &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == request.auth.uid &&
+          incoming().text is string && incoming().text.size() > 0 && incoming().text.size() <= 1000;
+        allow delete: if isValidId(commentId) && isSignedIn() &&
+          (resource == null || existing().userId == request.auth.uid || isAdmin());
+      }
+
+      // Subcollection for verified per-user reports (Item 10)
+      match /reports/{reportUserId} {
+        allow get: if isSignedIn() && (request.auth.uid == reportUserId || isAdmin());
+        allow create, update: if isSignedIn() && request.auth.uid == reportUserId && incoming().userId == request.auth.uid;
+      }
+    }
+  }
+}

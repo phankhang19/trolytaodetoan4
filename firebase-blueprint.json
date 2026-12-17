@@ -1,0 +1,282 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile information for teachers using the exam assistant",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "description": "Teacher Google email address",
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Teacher display name",
+          "maxLength": 128
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "Primary school name",
+          "maxLength": 200
+        },
+        "grade": {
+          "type": "string",
+          "description": "Teaching grade (Lớp 4)",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp string",
+          "maxLength": 64
+        }
+      },
+      "required": ["userId", "email", "displayName"]
+    },
+    "MathExam": {
+      "title": "MathExam",
+      "description": "Grade 4 Mathematics Exam with matrix, questions, grading rubric and chat history",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Exam unique identifier",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of exam owner",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "description": "Exam title name",
+          "maxLength": 256
+        },
+        "semester": {
+          "type": "string",
+          "description": "Semester HK1 or HK2",
+          "enum": ["HK1", "HK2"],
+          "maxLength": 16
+        },
+        "examType": {
+          "type": "string",
+          "description": "Exam type classification",
+          "enum": ["15_min", "mid_term", "final_term", "review", "custom"],
+          "maxLength": 32
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Exam duration in minutes"
+        },
+        "totalPoints": {
+          "type": "number",
+          "description": "Total exam scale points, default 10"
+        },
+        "totalQuestions": {
+          "type": "number",
+          "description": "Total question count"
+        },
+        "isPinned": {
+          "type": "boolean",
+          "description": "Whether exam is pinned/starred by teacher"
+        },
+        "learningScope": {
+          "type": "string",
+          "description": "Curriculum topics and covered weeks",
+          "maxLength": 1000
+        },
+        "disclaimer": {
+          "type": "string",
+          "description": "Mandatory AI draft disclaimer notice",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp",
+          "maxLength": 64
+        }
+      },
+      "required": ["id", "userId", "title", "semester", "examType", "durationMinutes", "totalPoints"]
+    },
+    "CommunityExam": {
+      "title": "CommunityExam",
+      "description": "Shared Grade 4 Mathematics Exam in the national teacher community library",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Community exam unique identifier",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the teacher who shared the exam",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the author teacher",
+          "maxLength": 128
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "School name of the author teacher",
+          "maxLength": 200
+        },
+        "title": {
+          "type": "string",
+          "description": "Shared exam title",
+          "maxLength": 256
+        },
+        "semester": {
+          "type": "string",
+          "description": "Semester HK1 or HK2",
+          "enum": ["HK1", "HK2"],
+          "maxLength": 16
+        },
+        "examType": {
+          "type": "string",
+          "description": "Exam type classification",
+          "enum": ["15_min", "mid_term", "final_term", "review", "custom"],
+          "maxLength": 32
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Duration in minutes"
+        },
+        "totalQuestions": {
+          "type": "number",
+          "description": "Total number of questions"
+        },
+        "totalPoints": {
+          "type": "number",
+          "description": "Total points (10)"
+        },
+        "learningScope": {
+          "type": "string",
+          "description": "Knowledge scope and pedagogical notes",
+          "maxLength": 1000
+        },
+        "likesCount": {
+          "type": "number",
+          "description": "Number of likes"
+        },
+        "savesCount": {
+          "type": "number",
+          "description": "Number of saves to personal libraries"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO creation timestamp",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO update timestamp",
+          "maxLength": 64
+        }
+      },
+      "required": ["id", "authorUid", "authorName", "title", "semester", "examType", "durationMinutes", "totalPoints"]
+    },
+    "UserAiKey": {
+      "title": "UserAiKey",
+      "description": "AES-256-GCM encrypted personal Gemini API key bound to a teacher UID",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "pattern": "^[a-zA-Z0-9_-]+$",
+          "maxLength": 128
+        },
+        "encryptedApiKey": {
+          "type": "string",
+          "description": "Server-side AES-256-GCM encrypted key envelope",
+          "maxLength": 1024
+        },
+        "keyLast4": {
+          "type": "string",
+          "description": "Last 4 characters for masked UI badge",
+          "maxLength": 8
+        },
+        "connected": {
+          "type": "boolean",
+          "description": "Whether personal API key is active"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp",
+          "maxLength": 64
+        }
+      },
+      "required": ["userId", "encryptedApiKey", "keyLast4", "connected"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Teacher profile collection partitioned by user ID"
+    },
+    "/user_ai_keys/{userId}": {
+      "schema": "UserAiKey",
+      "description": "Server-encrypted personal Gemini API key partitioned by teacher UID"
+    },
+    "/exams/{examId}": {
+      "schema": "MathExam",
+      "description": "Personalized Grade 4 exams created and managed by teachers"
+    },
+    "/exams/{examId}/versions/{versionId}": {
+      "schema": "MathExam",
+      "description": "Separated version history snapshots for an exam"
+    },
+    "/approved_matrices/{examId}": {
+      "schema": "MathExam",
+      "description": "Server-verified approved matrices for Grade 4 exams"
+    },
+    "/exam_assets/{assetId}": {
+      "schema": "MathExam",
+      "description": "Separated image assets for exam questions"
+    },
+    "/question_bank/{itemId}": {
+      "schema": "MathExam",
+      "description": "Separated personal question bank items partitioned by userId"
+    },
+    "/community_exams/{examId}": {
+      "schema": "CommunityExam",
+      "description": "Publicly shared Grade 4 exams contributed by verified teachers"
+    },
+    "/community_exams/{examId}/likes/{likeUserId}": {
+      "schema": "CommunityExam",
+      "description": "Per-user likes subcollection for community exams"
+    },
+    "/community_exams/{examId}/comments/{commentId}": {
+      "schema": "CommunityExam",
+      "description": "Authenticated comments subcollection for community exams"
+    },
+    "/community_exams/{examId}/reports/{reportUserId}": {
+      "schema": "CommunityExam",
+      "description": "Per-user reports subcollection for community exams"
+    }
+  }
+}

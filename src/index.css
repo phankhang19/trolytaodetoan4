@@ -1,0 +1,82 @@
+@import "./presentation.css";
+
+/* Optional self-hosted Unicode font faces. Without font files the browser falls
+   back to Segoe UI / Arial / Georgia; no glyph replacement characters. */
+@font-face { font-family:'Be Vietnam Pro'; src:url('/fonts/BeVietnamPro-Regular.ttf') format('truetype'); font-style:normal; font-weight:400; font-display:swap; }
+@font-face { font-family:'Be Vietnam Pro'; src:url('/fonts/BeVietnamPro-Bold.ttf') format('truetype'); font-style:normal; font-weight:700; font-display:swap; }
+@font-face { font-family:'Be Vietnam Pro'; src:url('/fonts/BeVietnamPro-Italic.ttf') format('truetype'); font-style:italic; font-weight:400; font-display:swap; }
+@font-face { font-family:'Be Vietnam Pro'; src:url('/fonts/BeVietnamPro-BoldItalic.ttf') format('truetype'); font-style:italic; font-weight:700; font-display:swap; }
+@font-face { font-family:'Inter'; src:url('/fonts/Inter-Variable.ttf') format('truetype'); font-style:normal; font-weight:100 900; font-display:swap; }
+@font-face { font-family:'Roboto'; src:url('/fonts/Roboto-Variable.ttf') format('truetype'); font-style:normal; font-weight:100 900; font-display:swap; }
+@font-face { font-family:'Noto Sans'; src:url('/fonts/NotoSans-Regular.ttf') format('truetype'); font-style:normal; font-weight:400; font-display:swap; }
+@font-face { font-family:'Noto Sans'; src:url('/fonts/NotoSans-Bold.ttf') format('truetype'); font-style:normal; font-weight:700; font-display:swap; }
+@font-face { font-family:'Noto Serif'; src:url('/fonts/NotoSerif-Regular.ttf') format('truetype'); font-style:normal; font-weight:400; font-display:swap; }
+@font-face { font-family:'Noto Serif'; src:url('/fonts/NotoSerif-Bold.ttf') format('truetype'); font-style:normal; font-weight:700; font-display:swap; }
+
+
+:root {
+  --font-system: 'Be Vietnam Pro', 'Noto Sans', 'Segoe UI', Arial, sans-serif;
+  --font-exam: 'Times New Roman', 'Noto Serif', Georgia, 'DejaVu Serif', serif;
+  --ui-root-size: 16px;
+  --ui-scale: 1;
+  --font-size-system: 14px;
+  --font-size-exam: 13pt;
+}
+
+body {
+  font-family: var(--font-system);
+  font-size: var(--font-size-system);
+  background-color: var(--ui-muted);
+  color: var(--ui-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Slim, harmonious scrollbars across the entire system */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.5);
+}
+
+/* Firefox scrollbar styling */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+}
+
+/* Custom draggable range thumb for MCQ & Essay ratio split slider */
+input[type="range"].dual-range-thumb::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #6366F1;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+input[type="range"].dual-range-thumb::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+  background: #F8FAFC;
+}
+input[type="range"].dual-range-thumb::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #6366F1;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+  cursor: pointer;
+}

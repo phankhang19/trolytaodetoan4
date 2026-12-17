@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.vite/
+.next/
+.next-dev/
+coverage/
+.DS_Store
+*.log
+*.tsbuildinfo
+.env*
+!.env.example
+.runtime-cache/
+.qa-output/
+qa-v6/local-results/
+.aistudio/
+_original_zip18/

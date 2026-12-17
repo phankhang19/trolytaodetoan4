@@ -1,0 +1,18 @@
+@import "tailwindcss" source(none);
+/* Scan application source only, not the preserved HTML question bank or QA archives. */
+@source "./page.tsx";
+@source "./layout.tsx";
+@source "./not-found.tsx";
+@source "../src";
+@source "../components";
+@source "../hooks";
+@source "../lib/auth-context.tsx";
+@source "../lib/exam-context.tsx";
+
+@layer base {
+  :root { --font-be-vietnam: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  body {
+    @apply bg-[#FBFCFF] text-[#0F172A] antialiased;
+    font-family: var(--font-system, system-ui), sans-serif;
+  }
+}

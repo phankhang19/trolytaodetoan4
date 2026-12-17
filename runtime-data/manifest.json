@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "files": [
+    {
+      "path": "server-bank/ngan_hang_toan4_v6.txt",
+      "bytes": 27801185,
+      "sha256": "fd6d47480242a62f43e77def9c49de411bfd33df61a310de80f21b785e853bd3",
+      "encoding": "gzip+base64",
+      "chunks": [
+        {
+          "path": "runtime-data/questions-001.b64.txt",
+          "sha256": "a68754ce06ac81ef51b2a61a1b2e9ce0e6c4fe29decf3e96c2b2ca900141c65e"
+        },
+        {
+          "path": "runtime-data/questions-002.b64.txt",
+          "sha256": "d2da02e1550c4a0d501dbb713ad1913150d11a243ecb0c253d01eb805c187dde"
+        },
+        {
+          "path": "runtime-data/questions-003.b64.txt",
+          "sha256": "6cb39625832e0d3d8bd684f5a3193afe209c5fce90700dc49019e643d9f370ec"
+        },
+        {
+          "path": "runtime-data/questions-004.b64.txt",
+          "sha256": "3c93ac004347c9855f3a0d8f4d65fdcbd8ecc2bb2be710006a9e4f57429ce2a4"
+        },
+        {
+          "path": "runtime-data/questions-005.b64.txt",
+          "sha256": "0a870351b4807d177be93d9168d568def93a37bbd6ecb36c4f3e899e52d98330"
+        },
+        {
+          "path": "runtime-data/questions-006.b64.txt",
+          "sha256": "d726fa60b75da5eaf54ac75e5d9713f9b078935af4c3eb5f84958a01d5369d51"
+        },
+        {
+          "path": "runtime-data/questions-007.b64.txt",
+          "sha256": "96ec21d5bb2bc418bee4f96c89e779c080ff8d6bfb11a8dcb77ddd590801e35c"
+        },
+        {
+          "path": "runtime-data/questions-008.b64.txt",
+          "sha256": "dd000f33d8b4593762d2d24e643da5bea39d7beffacc5d2883492789a6c99831"
+        },
+        {
+          "path": "runtime-data/questions-009.b64.txt",
+          "sha256": "4916db91f7f0b7890d3fa69af011f29a2928e0ee49496df762e8c59ce98308e9"
+        },
+        {
+          "path": "runtime-data/questions-010.b64.txt",
+          "sha256": "fa57ad96ba663b00053d8c98e2c6f7e9965558e32b79c65939d22866cd7cc301"
+        },
+        {
+          "path": "runtime-data/questions-011.b64.txt",
+          "sha256": "054acaafa0dec123697d851ac5f3aceafde6e1370b4a0387d729002feccd8d59"
+        },
+        {
+          "path": "runtime-data/questions-012.b64.txt",
+          "sha256": "17cbb3d48e86a2539d00d06df0b2dab10d45a30493122a118c17ad45277168db"
+        },
+        {
+          "path": "runtime-data/questions-013.b64.txt",
+          "sha256": "368e0af541c92d17e5915276c39f738477b56b36cbe0ecab0753b57d18c4d7e4"
+        },
+        {
+          "path": "runtime-data/questions-014.b64.txt",
+          "sha256": "c900f9c1c22eb6a53a35e5dc40b0125d57b99a08ab2a57092b3f6285fdfc82ba"
+        },
+        {
+          "path": "runtime-data/questions-015.b64.txt",
+          "sha256": "140ceb2fc6bc435a4cc71b207951cd6772bfbd8681b7097034a909d295e042e0"
+        },
+        {
+          "path": "runtime-data/questions-016.b64.txt",
+          "sha256": "7e2bdd60736bb1fb14ebad6ed26eca6e0056c0441928027fe31177943b2276e1"
+        },
+        {
+          "path": "runtime-data/questions-017.b64.txt",
+          "sha256": "2840e7a55b6187cb979409f7bd508ca2099e71b527d870698f3269f0356cc442"
+        },
+        {
+          "path": "runtime-data/questions-018.b64.txt",
+          "sha256": "212774bec2d3326b3b9d9900be7bff586c070032c8d3b490ced1feb939ba4029"
+        },
+        {
+          "path": "runtime-data/questions-019.b64.txt",
+          "sha256": "bb011981c0388fae676a43ae48b325a556e94027e624f774724e1efefa8cbaac"
+        },
+        {
+          "path": "runtime-data/questions-020.b64.txt",
+          "sha256": "e1f505b0110c5ad9f2f908bb8819e17b317f85826acc7bf7f5556ec3370b3b6d"
+        },
+        {
+          "path": "runtime-data/questions-021.b64.txt",
+          "sha256": "691bc071823b1503fb22e905594101c5339e19acde9752e6d53a948932e1b5e5"
+        },
+        {
+          "path": "runtime-data/questions-022.b64.txt",
+          "sha256": "51d61e52c69994d815639ecfc8c7c0ab04e44e701b7ad1c2c159070561d91a57"
+        },
+        {
+          "path": "runtime-data/questions-023.b64.txt",
+          "sha256": "b1d03923b7a9354086ce7bb1e8e2b1dfbdc09f3b0a842d516ef93bf1a6be1e04"
+        },
+        {
+          "path": "runtime-data/questions-024.b64.txt",
+          "sha256": "ebb2ac72b9f4f1b65d0cccc4f53b98a3637abfed5e96efd1617e7c72b6422a2d"
+        },
+        {
+          "path": "runtime-data/questions-025.b64.txt",
+          "sha256": "84738ca223b6c112d1d15751abe0252c4a47308a6548db63b354c640eda653c6"
+        },
+        {
+          "path": "runtime-data/questions-026.b64.txt",
+          "sha256": "3319feffb976a97d296050abb59a74d014b5f54a514c0bdd213b506cb266f2b2"
+        }
+      ]
+    },
+    {
+      "path": "server-bank/matrix_library/profiles.json",
+      "bytes": 4381165,
+      "sha256": "0e45fbcbdc20e6ce5d5480258387eeaa4cbb604724e218ff5e4069df189047e2",
+      "encoding": "gzip+base64",
+      "chunks": [
+        {
+          "path": "runtime-data/matrices-001.b64.txt",
+          "sha256": "ecfcaf1dc5d7f2035f3b51c5f7ec5b5723b0916bef5bb0fc54ffb3814a90a298"
+        },
+        {
+          "path": "runtime-data/matrices-002.b64.txt",
+          "sha256": "57ca164e21a626e55d0d5b862504dd83a48ba424c664a3f1b2c0378f6b856cd5"
+        },
+        {
+          "path": "runtime-data/matrices-003.b64.txt",
+          "sha256": "88bcf5fbc9fa430323bb98e5e5bbc8ee50533c7c8b82fac5419353e91b124f4d"
+        }
+      ]
+    }
+  ]
+}

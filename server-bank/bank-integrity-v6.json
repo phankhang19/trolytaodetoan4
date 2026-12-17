@@ -1,0 +1,6 @@
+{
+  "schemaVersion": "math4-position-bank/6.0",
+  "sha256": "fd6d47480242a62f43e77def9c49de411bfd33df61a310de80f21b785e853bd3",
+  "note": "Byte digest of static bank; generated records validated on generation; not a digital signature.",
+  "repairRelease": "6.0.2"
+}

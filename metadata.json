@@ -1,0 +1,7 @@
+{
+  "name": "Trợ lý tạo đề Toán 4",
+  "description": "Hệ thống thông minh hỗ trợ giáo viên tiểu học soạn thảo, kiểm định và quản lý đề kiểm tra môn Toán lớp 4 theo Chương trình GDPT 2018 và Thông tư 27/2020/TT-BGDĐT với Kho 472 ma trận chuẩn V6.",
+  "requestCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

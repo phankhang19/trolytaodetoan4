@@ -1,0 +1,1260 @@
+[
+  {
+    "id": "budget_pair_mcq",
+    "lesson": 5,
+    "yccd": "yccd-g4-num-02b",
+    "type": "mcq",
+    "level": 3,
+    "facet": "natural.problem",
+    "skill": "problem.budget_choice",
+    "skills": [
+      "problem.budget_choice"
+    ],
+    "method": [
+      "compare.two.items",
+      "maximize.with.limit"
+    ],
+    "description": "Chọn hai món đồ trong số tiền giới hạn",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "time": 3,
+    "context": "school_shop",
+    "reason": "Phải lựa chọn phương án thỏa đồng thời các điều kiện, kiểm tra tính tối ưu hoặc tính khả thi; không chỉ áp dụng một phép tính.",
+    "parameterDomainSize": 339,
+    "groupCount": 113,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_cards_mcq",
+    "lesson": 58,
+    "yccd": "yccd-g4-num-07b-3",
+    "type": "mcq",
+    "level": 3,
+    "facet": "fraction.compare",
+    "skill": "frac.interval_choice",
+    "skills": [
+      "frac.compare",
+      "frac.interval_choice"
+    ],
+    "method": [
+      "compare.lower.bound",
+      "compare.upper.bound",
+      "select.unique"
+    ],
+    "description": "Chọn phân số thỏa đồng thời hai giới hạn",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "time": 3,
+    "reason": "Kết hợp hai điều kiện so sánh, nhận ra các cận bị loại; mức 3 dự kiến, phụ thuộc mức độ quen thuộc.",
+    "parameterDomainSize": 24,
+    "groupCount": 8,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "natural_add_written",
+    "lesson": 2,
+    "yccd": "yccd-g4-num-01a",
+    "type": "essay",
+    "level": 1,
+    "facet": "natural.operations",
+    "skill": "calc.add",
+    "skills": [
+      "calc.add"
+    ],
+    "method": [
+      "add.natural"
+    ],
+    "description": "Cộng hai số tự nhiên",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      2
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 408,
+    "groupCount": 136,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "natural_sub_written",
+    "lesson": 2,
+    "yccd": "yccd-g4-num-01a",
+    "type": "essay",
+    "level": 1,
+    "facet": "natural.operations",
+    "skill": "calc.subtract",
+    "skills": [
+      "calc.subtract"
+    ],
+    "method": [
+      "subtract.natural"
+    ],
+    "description": "Trừ hai số tự nhiên",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      2
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 408,
+    "groupCount": 136,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "even_written",
+    "lesson": 3,
+    "yccd": "yccd-g4-num-01b",
+    "type": "essay",
+    "level": 1,
+    "facet": "natural.structure",
+    "skill": "num.parity",
+    "skills": [
+      "num.parity"
+    ],
+    "method": [
+      "last.digit",
+      "classify.parity"
+    ],
+    "description": "Nhận biết số chẵn và số lẻ",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      2
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 189,
+    "groupCount": 63,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "expression_written",
+    "lesson": 4,
+    "yccd": "yccd-g4-num-02a-2",
+    "type": "essay",
+    "level": 1,
+    "facet": "natural.operations",
+    "skill": "num.expression",
+    "skills": [
+      "num.expression"
+    ],
+    "method": [
+      "substitute",
+      "multiply.add"
+    ],
+    "description": "Tính giá trị biểu thức chứa chữ",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      2
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 840,
+    "groupCount": 280,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "natural_round_written",
+    "lesson": 13,
+    "yccd": "yccd-g4-num-03b",
+    "type": "essay",
+    "level": 1,
+    "facet": "natural.structure",
+    "skill": "num.round",
+    "skills": [
+      "num.round"
+    ],
+    "method": [
+      "inspect.rounding.digit"
+    ],
+    "description": "Làm tròn số đến hàng trăm nghìn",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      2
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 552,
+    "groupCount": 184,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "mass_written",
+    "lesson": 17,
+    "yccd": "yccd-g4-geo-02a",
+    "type": "essay",
+    "level": 1,
+    "facet": "measurement",
+    "skill": "measure.mass_units",
+    "skills": [
+      "measure.mass_units"
+    ],
+    "method": [
+      "convert.mass"
+    ],
+    "description": "Đổi đơn vị khối lượng",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      2
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 126,
+    "groupCount": 42,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_strip_written",
+    "lesson": 53,
+    "yccd": "yccd-g4-num-07a-1",
+    "type": "essay",
+    "level": 1,
+    "facet": "fraction.representation",
+    "skill": "frac.representation",
+    "skills": [
+      "frac.representation"
+    ],
+    "method": [
+      "count.equal.parts",
+      "count.shaded.parts",
+      "write.fraction"
+    ],
+    "description": "Viết phân số từ hình",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      2
+    ],
+    "time": 1.5,
+    "visual": true,
+    "parameterDomainSize": 60,
+    "groupCount": 20,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_add_written",
+    "lesson": 60,
+    "yccd": "yccd-g4-num-08",
+    "type": "essay",
+    "level": 1,
+    "facet": "fraction.operations",
+    "skill": "frac.add",
+    "skills": [
+      "frac.add"
+    ],
+    "method": [
+      "common.denominator",
+      "add.numerators"
+    ],
+    "description": "Cộng hai phân số",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      2
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 231,
+    "groupCount": 77,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_sub_written",
+    "lesson": 61,
+    "yccd": "yccd-g4-num-08",
+    "type": "essay",
+    "level": 1,
+    "facet": "fraction.operations",
+    "skill": "frac.subtract",
+    "skills": [
+      "frac.subtract"
+    ],
+    "method": [
+      "common.denominator",
+      "subtract.numerators"
+    ],
+    "description": "Trừ hai phân số",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      2
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 183,
+    "groupCount": 61,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_mul_written",
+    "lesson": 63,
+    "yccd": "yccd-g4-num-09a",
+    "type": "essay",
+    "level": 1,
+    "facet": "fraction.operations",
+    "skill": "frac.multiply",
+    "skills": [
+      "frac.multiply"
+    ],
+    "method": [
+      "multiply.numerators.denominators"
+    ],
+    "description": "Nhân hai phân số",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      2
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 660,
+    "groupCount": 220,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_div_written",
+    "lesson": 64,
+    "yccd": "yccd-g4-num-09a",
+    "type": "essay",
+    "level": 1,
+    "facet": "fraction.operations",
+    "skill": "frac.divide",
+    "skills": [
+      "frac.divide"
+    ],
+    "method": [
+      "invert.divisor",
+      "multiply.fractions"
+    ],
+    "description": "Chia hai phân số",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      2
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 498,
+    "groupCount": 166,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "mean_written",
+    "lesson": 46,
+    "yccd": "yccd-g4-num-06a-2",
+    "type": "essay",
+    "level": 1,
+    "facet": "natural.problem",
+    "skill": "num.mean",
+    "skills": [
+      "num.mean"
+    ],
+    "method": [
+      "sum.values",
+      "divide.count"
+    ],
+    "description": "Tìm số trung bình cộng",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.25,
+      1.5,
+      2
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 1272,
+    "groupCount": 424,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "garden_area_mcq",
+    "lesson": 18,
+    "yccd": "yccd-g4-geo-02b",
+    "type": "mcq",
+    "level": 2,
+    "facet": "geometry",
+    "skill": "geo.area_convert",
+    "skills": [
+      "geo.area",
+      "measure.area_units"
+    ],
+    "method": [
+      "rectangle.area",
+      "area.unit.convert"
+    ],
+    "description": "Tính diện tích và đổi đơn vị từ hình",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "time": 2.5,
+    "visual": true,
+    "context": "garden",
+    "parameterDomainSize": 102,
+    "groupCount": 34,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "chart_total_mcq",
+    "lesson": 50,
+    "yccd": "yccd-g4-stat-01a-1",
+    "type": "mcq",
+    "level": 2,
+    "facet": "data",
+    "skill": "data.chart_total",
+    "skills": [
+      "data.chart_total"
+    ],
+    "method": [
+      "read.four.values",
+      "sum.values"
+    ],
+    "description": "Tính tổng số liệu trên biểu đồ",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "time": 2.5,
+    "visual": true,
+    "chart": true,
+    "context": "book_donation",
+    "parameterDomainSize": 57,
+    "groupCount": 19,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "round_ticket_mcq",
+    "lesson": 13,
+    "yccd": "yccd-g4-num-03b",
+    "type": "mcq",
+    "level": 3,
+    "facet": "natural.structure",
+    "skill": "num.round_boundary",
+    "skills": [
+      "num.round_extreme"
+    ],
+    "method": [
+      "find.rounding.boundary",
+      "check.parity",
+      "choose.smallest"
+    ],
+    "description": "Chọn số chẵn nhỏ nhất thỏa điều kiện làm tròn",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "time": 3,
+    "required": [
+      3,
+      13
+    ],
+    "reason": "Phải lựa chọn phương án thỏa đồng thời các điều kiện, kiểm tra tính tối ưu hoặc tính khả thi; không chỉ áp dụng một phép tính.",
+    "parameterDomainSize": 63,
+    "groupCount": 21,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "bus_seats_mcq",
+    "lesson": 5,
+    "yccd": "yccd-g4-num-02b",
+    "type": "mcq",
+    "level": 3,
+    "facet": "natural.problem",
+    "skill": "problem.capacity_choice",
+    "skills": [
+      "problem.capacity_choice"
+    ],
+    "method": [
+      "enumerate.feasible.capacity",
+      "minimize.vehicles"
+    ],
+    "description": "Chọn phương án chở đủ học sinh với số xe ít nhất",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "time": 3,
+    "context": "school_trip",
+    "reason": "Phải lựa chọn phương án thỏa đồng thời các điều kiện, kiểm tra tính tối ưu hoặc tính khả thi; không chỉ áp dụng một phép tính.",
+    "parameterDomainSize": 720,
+    "groupCount": 240,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "mass_limit_mcq",
+    "lesson": 17,
+    "yccd": "yccd-g4-geo-02a",
+    "type": "mcq",
+    "level": 3,
+    "facet": "measurement",
+    "skill": "measure.mass_choice",
+    "skills": [
+      "measure.mass_units",
+      "measure.mass_choice"
+    ],
+    "method": [
+      "convert.mass",
+      "compare.pair.sums",
+      "optimize.with.limit"
+    ],
+    "description": "Chọn hai bao hàng nặng nhất trong giới hạn tải",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "time": 3,
+    "context": "warehouse",
+    "reason": "Phải lựa chọn phương án thỏa đồng thời các điều kiện, kiểm tra tính tối ưu hoặc tính khả thi; không chỉ áp dụng một phép tính.",
+    "parameterDomainSize": 54,
+    "groupCount": 18,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "garden_best_mcq",
+    "lesson": 18,
+    "yccd": "yccd-g4-geo-02b",
+    "type": "mcq",
+    "level": 3,
+    "facet": "geometry",
+    "skill": "geo.optimize_area",
+    "skills": [
+      "geo.area",
+      "geo.optimize_area"
+    ],
+    "method": [
+      "half.perimeter",
+      "compare.three.areas",
+      "optimize"
+    ],
+    "description": "Chọn kích thước để diện tích lớn nhất",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "time": 3,
+    "context": "garden",
+    "reason": "Phải lựa chọn phương án thỏa đồng thời các điều kiện, kiểm tra tính tối ưu hoặc tính khả thi; không chỉ áp dụng một phép tính.",
+    "parameterDomainSize": 51,
+    "groupCount": 17,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "mean_goal_mcq",
+    "lesson": 46,
+    "yccd": "yccd-g4-num-06a-2",
+    "type": "mcq",
+    "level": 2,
+    "facet": "natural.problem",
+    "skill": "num.mean_target",
+    "skills": [
+      "num.mean",
+      "num.mean_target"
+    ],
+    "method": [
+      "derive.required.total",
+      "compare.allowed.amount",
+      "minimum"
+    ],
+    "description": "Lựa chọn số lượng tối thiểu để đạt mục tiêu trung bình",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "time": 1.5,
+    "context": "recycling",
+    "reason": "Phải lựa chọn phương án thỏa đồng thời các điều kiện, kiểm tra tính tối ưu hoặc tính khả thi; không chỉ áp dụng một phép tính.",
+    "parameterDomainSize": 474,
+    "groupCount": 158,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_budget_mcq",
+    "lesson": 65,
+    "yccd": "yccd-g4-num-09b",
+    "type": "mcq",
+    "level": 2,
+    "facet": "fraction.application",
+    "skill": "frac.part_budget",
+    "skills": [
+      "frac.part",
+      "frac.part_budget"
+    ],
+    "method": [
+      "find.two.fractions",
+      "compare.budget",
+      "choose.feasible"
+    ],
+    "description": "Chọn phương án sử dụng phân số không vượt số lượng",
+    "score": [
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "time": 1.5,
+    "required": [
+      65
+    ],
+    "context": "library",
+    "reason": "Phải lựa chọn phương án thỏa đồng thời các điều kiện, kiểm tra tính tối ưu hoặc tính khả thi; không chỉ áp dụng một phép tính.",
+    "parameterDomainSize": 96,
+    "groupCount": 32,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_strip",
+    "lesson": 53,
+    "yccd": "yccd-g4-num-07a-1",
+    "type": "mcq",
+    "level": 1,
+    "facet": "fraction.representation",
+    "skill": "frac.representation",
+    "skills": [
+      "frac.representation"
+    ],
+    "method": [
+      "count.equal.parts",
+      "count.shaded.parts",
+      "write.fraction"
+    ],
+    "description": "Viết phân số từ hình chia phần bằng nhau",
+    "visual": true,
+    "context": null,
+    "groupSize": 3,
+    "score": [
+      0.25,
+      0.5,
+      1
+    ],
+    "time": 1,
+    "parameterDomainSize": 39,
+    "groupCount": 13,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_reduce",
+    "lesson": 56,
+    "yccd": "yccd-g4-num-07b-1",
+    "type": "mcq",
+    "level": 1,
+    "facet": "fraction.compare",
+    "skill": "frac.reduce",
+    "skills": [
+      "frac.reduce"
+    ],
+    "method": [
+      "common.factor",
+      "divide.numerator.denominator"
+    ],
+    "description": "Rút gọn phân số đến tối giản",
+    "score": [
+      0.25,
+      0.5,
+      1
+    ],
+    "time": 1,
+    "parameterDomainSize": 105,
+    "groupCount": 35,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_compare",
+    "lesson": 58,
+    "yccd": "yccd-g4-num-07b-3",
+    "type": "short_answer",
+    "level": 1,
+    "facet": "fraction.compare",
+    "skill": "frac.compare",
+    "skills": [
+      "frac.compare"
+    ],
+    "method": [
+      "common.denominator",
+      "compare"
+    ],
+    "description": "So sánh hai phân số",
+    "score": [
+      0.25,
+      0.5,
+      1
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 270,
+    "groupCount": 90,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_add",
+    "lesson": 60,
+    "yccd": "yccd-g4-num-08",
+    "type": "mcq",
+    "level": 1,
+    "facet": "fraction.operations",
+    "skill": "frac.add",
+    "skills": [
+      "frac.add"
+    ],
+    "method": [
+      "common.denominator",
+      "add.numerators"
+    ],
+    "description": "Cộng phân số có một mẫu chia hết cho mẫu kia",
+    "score": [
+      0.25,
+      0.5,
+      1
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 60,
+    "groupCount": 20,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_part",
+    "lesson": 65,
+    "yccd": "yccd-g4-num-09b",
+    "type": "short_answer",
+    "level": 1,
+    "facet": "fraction.application",
+    "skill": "frac.part",
+    "skills": [
+      "frac.part",
+      "frac.quantity"
+    ],
+    "method": [
+      "divide.by.denominator",
+      "multiply.numerator"
+    ],
+    "description": "Tìm phân số của một số trong thực tế",
+    "context": "fruit",
+    "score": [
+      0.25,
+      0.5,
+      1
+    ],
+    "time": 1.5,
+    "parameterDomainSize": 96,
+    "groupCount": 32,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_part_add",
+    "lesson": 65,
+    "yccd": "yccd-g4-num-09b",
+    "type": "essay",
+    "level": 2,
+    "facet": "fraction.application",
+    "skill": "frac.part_add",
+    "skills": [
+      "frac.quantity",
+      "frac.part_add"
+    ],
+    "method": [
+      "part.of.total",
+      "add.separate.amount"
+    ],
+    "description": "Tính phân số của số rồi cộng một lượng khác",
+    "context": "grain_sales",
+    "score": [
+      1,
+      1.5,
+      2
+    ],
+    "time": 4,
+    "parameterDomainSize": 720,
+    "groupCount": 240,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "area_convert_visual",
+    "lesson": 18,
+    "yccd": "yccd-g4-geo-02b",
+    "type": "essay",
+    "level": 2,
+    "facet": "geometry",
+    "skill": "geo.area_convert",
+    "skills": [
+      "geo.area",
+      "measure.area_units"
+    ],
+    "method": [
+      "rectangle.area",
+      "area.unit.convert"
+    ],
+    "description": "Tính diện tích vườn và đổi đơn vị",
+    "context": "garden",
+    "visual": true,
+    "score": [
+      1,
+      1.5,
+      2
+    ],
+    "time": 4,
+    "parameterDomainSize": 147,
+    "groupCount": 49,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "chart_sum_difference",
+    "lesson": 50,
+    "yccd": "yccd-g4-stat-01a-2",
+    "type": "short_answer",
+    "level": 2,
+    "facet": "data",
+    "skill": "data.chart_compare",
+    "skills": [
+      "data.chart_compare"
+    ],
+    "method": [
+      "read.four.values",
+      "sum.pairs",
+      "subtract.totals"
+    ],
+    "description": "So sánh tổng hai nhóm trên biểu đồ",
+    "context": "book_donation",
+    "visual": true,
+    "chart": true,
+    "score": [
+      0.5,
+      0.75,
+      1
+    ],
+    "time": 3,
+    "parameterDomainSize": 51,
+    "groupCount": 17,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "mass_delivery",
+    "lesson": 17,
+    "yccd": "yccd-g4-geo-02a",
+    "type": "short_answer",
+    "level": 2,
+    "facet": "measurement",
+    "skill": "measure.mass_difference",
+    "skills": [
+      "measure.mass_units",
+      "measure.mass_difference"
+    ],
+    "method": [
+      "convert.mass",
+      "subtract.mass"
+    ],
+    "description": "Đổi khối lượng rồi tính số hàng còn lại",
+    "context": "grain_delivery",
+    "score": [
+      0.5,
+      0.75,
+      1
+    ],
+    "time": 2.5,
+    "parameterDomainSize": 1848,
+    "groupCount": 616,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "unit_rate",
+    "lesson": 47,
+    "yccd": "yccd-g4-num-06b",
+    "type": "essay",
+    "level": 2,
+    "facet": "natural.problem",
+    "skill": "problem.unit_rate",
+    "skills": [
+      "problem.unit_rate"
+    ],
+    "method": [
+      "divide.unit",
+      "multiply.scale"
+    ],
+    "description": "Rút về đơn vị để giải toán",
+    "context": "school_supplies",
+    "score": [
+      1,
+      1.5,
+      2
+    ],
+    "time": 4,
+    "parameterDomainSize": 363,
+    "groupCount": 121,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "digit_limit",
+    "lesson": 14,
+    "yccd": "yccd-g4-num-03c-1",
+    "type": "essay",
+    "level": 3,
+    "facet": "natural.structure",
+    "skill": "num.digit_limit",
+    "skills": [
+      "num.digit_extreme"
+    ],
+    "method": [
+      "permutation",
+      "parity",
+      "bound",
+      "extreme"
+    ],
+    "description": "Lập số chẵn lớn nhất dưới giới hạn",
+    "required": [
+      3,
+      14
+    ],
+    "score": [
+      1,
+      2
+    ],
+    "time": 4,
+    "reason": "Xét đồng thời giới hạn, tính chẵn và tối ưu; học sinh phải chọn và giải thích, không chỉ đọc số.",
+    "parameterDomainSize": 102,
+    "groupCount": 34,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "round_boundary",
+    "lesson": 13,
+    "yccd": "yccd-g4-num-03b",
+    "type": "essay",
+    "level": 3,
+    "facet": "natural.structure",
+    "skill": "num.round_boundary",
+    "skills": [
+      "num.round_extreme"
+    ],
+    "method": [
+      "find.rounding.boundary",
+      "enumerate.even",
+      "check.count"
+    ],
+    "description": "Tìm các số chẵn thỏa điều kiện làm tròn",
+    "required": [
+      3,
+      13
+    ],
+    "score": [
+      1,
+      2
+    ],
+    "time": 4,
+    "reason": "Xác định ranh giới làm tròn, kết hợp điều kiện chẵn, liệt kê đủ và giải thích.",
+    "parameterDomainSize": 252,
+    "groupCount": 84,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "transfer_total",
+    "lesson": 25,
+    "yccd": "yccd-g4-num-04b",
+    "type": "essay",
+    "level": 3,
+    "facet": "natural.problem",
+    "skill": "problem.transfer_total",
+    "skills": [
+      "problem.transfer",
+      "problem.sum_difference"
+    ],
+    "method": [
+      "recover.initial.pair",
+      "difference.change",
+      "prove.minimum"
+    ],
+    "description": "Tổng và hiệu kết hợp chuyển vật tối thiểu",
+    "score": [
+      1,
+      2
+    ],
+    "time": 5,
+    "context": "sports_balls",
+    "reason": "Kết hợp bài toán tổng hiệu với tác động của phép chuyển và chứng minh số lần ít nhất.",
+    "parameterDomainSize": 183,
+    "groupCount": 61,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "garden_max",
+    "lesson": 18,
+    "yccd": "yccd-g4-num-02b",
+    "type": "essay",
+    "level": 3,
+    "facet": "geometry",
+    "skill": "geo.area_optimum",
+    "skills": [
+      "geo.area_optimum"
+    ],
+    "method": [
+      "perimeter.constraint",
+      "enumerate.rectangles",
+      "compare.areas"
+    ],
+    "description": "Chọn hình chữ nhật có diện tích lớn nhất",
+    "required": [
+      5,
+      18
+    ],
+    "score": [
+      1,
+      2
+    ],
+    "time": 5,
+    "context": "garden",
+    "reason": "Lập và so sánh ba phương án dưới ràng buộc chu vi cố định, không cung cấp phương án tối ưu.",
+    "parameterDomainSize": 27,
+    "groupCount": 9,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "mean_pair",
+    "lesson": 46,
+    "yccd": "yccd-g4-num-06a-2",
+    "type": "essay",
+    "level": 3,
+    "facet": "natural.problem",
+    "skill": "num.mean_pair",
+    "skills": [
+      "num.mean",
+      "problem.sum_difference"
+    ],
+    "method": [
+      "recover.total",
+      "subtract.known",
+      "sum.difference"
+    ],
+    "description": "Tìm hai số từ trung bình và hiệu",
+    "required": [
+      25,
+      46
+    ],
+    "score": [
+      1,
+      2
+    ],
+    "time": 5,
+    "context": "recycling",
+    "reason": "Tìm tổng chưa cho trực tiếp rồi chuyển thành nhiệm vụ tổng hiệu. Mức 3 dự kiến; nếu đã luyện dạng này cần hạ mức.",
+    "parameterDomainSize": 195,
+    "groupCount": 65,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "package_cost",
+    "lesson": 47,
+    "yccd": "yccd-g4-num-02b",
+    "type": "essay",
+    "level": 3,
+    "facet": "natural.problem",
+    "skill": "problem.package_cost",
+    "skills": [
+      "problem.package_cost"
+    ],
+    "method": [
+      "enumerate.exact.quantity",
+      "calculate.costs",
+      "compare.minimum"
+    ],
+    "description": "Phối hợp các gói hàng để chi phí thấp nhất",
+    "score": [
+      1,
+      2
+    ],
+    "time": 5,
+    "context": "purchase_pencils",
+    "reason": "Tìm phương án chi phí thấp nhất với số lượng chính xác; chứng minh bằng quy đổi hai loại gói.",
+    "parameterDomainSize": 54,
+    "groupCount": 18,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_equal_groups",
+    "lesson": 65,
+    "yccd": "yccd-g4-num-09b",
+    "type": "essay",
+    "level": 3,
+    "facet": "fraction.application",
+    "skill": "frac.equal_groups",
+    "skills": [
+      "frac.equal_groups",
+      "frac.quantity"
+    ],
+    "method": [
+      "compute.fraction.quantities",
+      "intersect.feasible",
+      "choose.maximum"
+    ],
+    "description": "Lựa chọn phân số để hai nhóm có số lượng bằng nhau",
+    "score": [
+      1,
+      2
+    ],
+    "time": 5,
+    "context": "school_club",
+    "reason": "Tính và đối chiếu hai tập phương án, chọn giá trị chung lớn nhất; không chỉ thực hiện một phép tìm phân số.",
+    "parameterDomainSize": 9,
+    "groupCount": 3,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "fraction_pair_optimum",
+    "lesson": 62,
+    "yccd": "yccd-g4-num-08",
+    "type": "essay",
+    "level": 3,
+    "facet": "fraction.operations",
+    "skill": "frac.pair_optimum",
+    "skills": [
+      "frac.pair_optimum"
+    ],
+    "method": [
+      "enumerate.fraction.pairs",
+      "check.bound",
+      "choose.maximum"
+    ],
+    "description": "Chọn hai phân số có tổng lớn nhất không vượt 1",
+    "required": [
+      58,
+      60,
+      62
+    ],
+    "score": [
+      1,
+      2
+    ],
+    "time": 4,
+    "reason": "Tối ưu hóa tổng dưới điều kiện; lựa chọn và loại trừ các cặp, không chỉ tính một biểu thức.",
+    "parameterDomainSize": 177,
+    "groupCount": 59,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  },
+  {
+    "id": "box_capacity",
+    "lesson": 47,
+    "yccd": "yccd-g4-num-02b",
+    "type": "essay",
+    "level": 3,
+    "facet": "natural.problem",
+    "skill": "problem.capacity",
+    "skills": [
+      "problem.capacity"
+    ],
+    "method": [
+      "ceil.capacity",
+      "check.minimum"
+    ],
+    "description": "Chọn số hộp tối thiểu dưới giới hạn",
+    "score": [
+      1,
+      2
+    ],
+    "time": 5,
+    "context": "pack_pencils",
+    "visual": true,
+    "reason": "Kiểm tra sức chứa lớn nhất với ít hộp hơn và chứng minh tối ưu.",
+    "parameterDomainSize": 144,
+    "groupCount": 48,
+    "version": "6.1.0",
+    "status": "draft_authored_grammar_pending_teacher_review"
+  }
+]

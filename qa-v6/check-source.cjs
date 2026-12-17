@@ -1,0 +1,4 @@
+const fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),{spawnSync}=require('node:child_process');
+const root=path.resolve(__dirname,'..');let count=0;
+function visit(dir){for(const f of fs.readdirSync(dir,{withFileTypes:true})){if(['node_modules','.next','.next-dev','local-results','.git'].includes(f.name))continue;const p=path.join(dir,f.name);if(f.isDirectory()){visit(p);continue;}if(/\.(tsx?|mjs|cjs)$/.test(p)){count++;if(/\.tsx?$/.test(p)){const src=ts.createSourceFile(p,fs.readFileSync(p,'utf8'),ts.ScriptTarget.Latest,true);if(src.parseDiagnostics.length)throw Error(p+': '+ts.flattenDiagnosticMessageText(src.parseDiagnostics[0].messageText,' '));}else{const r=spawnSync(process.execPath,['--check',p],{encoding:'utf8'});if(r.status!==0)throw Error(p+': '+r.stderr);}}}}
+visit(root);console.log('PASS: syntax checked '+count+' source files (not a full TypeScript build).');
