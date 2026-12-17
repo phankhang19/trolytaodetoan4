@@ -15,7 +15,6 @@ function privateModule(id: string) {
 }
 function protectServerModules(): Plugin {
   return {
-    base: '/trolytaodetoan4/',
     name:'protect-private-server-source', enforce:'pre',
     load(id, options) {
       if (!options?.ssr && privateModule(id)) throw new Error('Server-only module cannot be loaded by the browser.');
