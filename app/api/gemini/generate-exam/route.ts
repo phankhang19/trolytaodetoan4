@@ -3,6 +3,7 @@ import { finalizeMcqSolution } from '@/lib/mcq-answer-presentation';
 import { generateV6Draft } from '@/lib/v6-bank-server';
 import { recentKnownV6History, rememberV6History, V6_HISTORY_RECOVERY_NOTICE } from '@/lib/v6-recent-history-server';
 import { V6_ENGINE_RELEASE } from '@/lib/v6-periodic-policy.mjs';
+import { v6ErrorResponse, v6JsonResponse } from '@/server/v6-response';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   getGeminiClientForUser,
@@ -973,13 +974,22 @@ async function generate(req: Request, authInfo: Awaited<ReturnType<typeof verify
 
   try {
     if (!authInfo.authenticated) {
-      return Response.json(
-        { error: 'Vui lòng xác nhận chế độ khách hoặc đăng nhập Google để tạo đề kiểm tra.' },
-        { status: 401 }
+      return v6ErrorResponse(
+        'AUTH_REQUIRED',
+        'Vui lòng xác nhận chế độ khách hoặc đăng nhập Google để tạo đề kiểm tra.',
+        401,
+        { retryable: false }
       );
     }
     const clientRelease = req.headers.get('X-V6-Engine-Release');
-    if(clientRelease && clientRelease !== V6_ENGINE_RELEASE) return Response.json({error:'Phiên bản giao diện và máy chủ không khớp. Vui lòng tải lại ứng dụng.',engineRelease:V6_ENGINE_RELEASE},{status:409});
+    if (clientRelease && clientRelease !== V6_ENGINE_RELEASE) {
+      return v6ErrorResponse(
+        'ENGINE_VERSION_MISMATCH',
+        'Phiên bản giao diện và máy chủ không khớp. Vui lòng tải lại ứng dụng.',
+        409,
+        { retryable: false }
+      );
+    }
     const body = await req.json();
     const {
       config,
@@ -1015,9 +1025,11 @@ async function generate(req: Request, authInfo: Awaited<ReturnType<typeof verify
       useSampleData?: boolean;
     } = body;
 
-    if(authInfo.isGuest && useSampleData)return Response.json({error:'Chế độ khách chỉ tạo đề đã kiểm định từ V6.'},{status:400});
+    if (authInfo.isGuest && useSampleData) {
+      return v6ErrorResponse('MATRIX_VALIDATION_FAILED', 'Chế độ khách chỉ tạo đề đã kiểm định từ V6.', 400, { retryable: false });
+    }
     if (typeof useSampleData !== 'boolean') {
-      return Response.json({ error: 'Tham số useSampleData không hợp lệ.' }, { status: 400 });
+      return v6ErrorResponse('MATRIX_VALIDATION_FAILED', 'Tham số useSampleData không hợp lệ.', 400, { retryable: false });
     }
 
     const userId = authInfo.uid;
@@ -1066,27 +1078,23 @@ async function generate(req: Request, authInfo: Awaited<ReturnType<typeof verify
 
     // Strict Matrix Approval Gate on Backend (Requirement I.1: applies to ALL exam generations including 102, 103...)
     if (!approvedMatrix || !Array.isArray(approvedMatrix) || approvedMatrix.length === 0) {
-      return Response.json(
-        {
-          error:
-            'Ma trận đề chưa được phê duyệt. Thầy/Cô cần nhấn "Phê duyệt ma trận & Tạo đề" trước khi sinh đề kiểm tra.',
-          code: 'MATRIX_NOT_APPROVED'
-        },
-        { status: 400 }
+      return v6ErrorResponse(
+        'MATRIX_NOT_APPROVED',
+        'Ma trận đề chưa được phê duyệt. Thầy/Cô cần nhấn "Phê duyệt ma trận & Tạo đề" trước khi sinh đề kiểm tra.',
+        400,
+        { retryable: false }
       );
     }
 
     const matrixValidation = validateMatrix(approvedMatrix, normalizedConfig);
     if (!matrixValidation.isValid) {
-      return Response.json(
-        {
-          error: `Ma trận chưa hợp lệ nên chưa thể sinh đề: ${matrixValidation.errors
-            .map((e) => e.message)
-            .join('; ')}`,
-          code: 'MATRIX_INVALID',
-          validation: matrixValidation
-        },
-        { status: 400 }
+      return v6ErrorResponse(
+        'MATRIX_INVALID',
+        `Ma trận chưa hợp lệ nên chưa thể sinh đề: ${matrixValidation.errors
+          .map((e) => e.message)
+          .join('; ')}`,
+        400,
+        { retryable: false, extra: { validation: matrixValidation } }
       );
     }
 
@@ -1096,13 +1104,11 @@ async function generate(req: Request, authInfo: Awaited<ReturnType<typeof verify
 
     // Never skip hash verification when generating an official exam (including subsequent codes 102, 103...)
     if (!useSampleData && (!effectiveApprovedHash || effectiveApprovedHash !== computedHash)) {
-      return Response.json(
-        {
-          error:
-            'Thiếu mã xác nhận toàn vẹn ma trận hoặc ma trận đã thay đổi sau khi phê duyệt. Thầy/Cô vui lòng nhấn "Phê duyệt ma trận" lại trước khi tạo đề.',
-          code: 'MATRIX_HASH_MISMATCH'
-        },
-        { status: 400 }
+      return v6ErrorResponse(
+        'MATRIX_HASH_MISMATCH',
+        'Thiếu mã xác nhận toàn vẹn ma trận hoặc ma trận đã thay đổi sau khi phê duyệt. Thầy/Cô vui lòng nhấn "Phê duyệt ma trận" lại trước khi tạo đề.',
+        400,
+        { retryable: false }
       );
     }
 
@@ -1115,12 +1121,11 @@ async function generate(req: Request, authInfo: Awaited<ReturnType<typeof verify
       );
       if (firestoreMatrixCheck.found && firestoreMatrixCheck.data) {
         if (firestoreMatrixCheck.data.userId && firestoreMatrixCheck.data.userId !== userId) {
-          return Response.json(
-            {
-              error: 'Tài khoản hiện tại không khớp với tài khoản đã phê duyệt ma trận đề này.',
-              code: 'FIRESTORE_MATRIX_USER_MISMATCH'
-            },
-            { status: 403 }
+          return v6ErrorResponse(
+            'ACCESS_DENIED',
+            'Tài khoản hiện tại không khớp với tài khoản đã phê duyệt ma trận đề này.',
+            403,
+            { retryable: false, extra: { originalCode: 'FIRESTORE_MATRIX_USER_MISMATCH' } }
           );
         }
 
@@ -1129,13 +1134,11 @@ async function generate(req: Request, authInfo: Awaited<ReturnType<typeof verify
           firestoreMatrixCheck.data.approvedMatrixHash !== computedHash &&
           Number(firestoreMatrixCheck.data.approvedMatrixVersion || 1) >= Number(versionNum)
         ) {
-          return Response.json(
-            {
-              error:
-                'Nội dung hoặc phiên bản ma trận gửi lên không khớp với bản ma trận đã phê duyệt trên máy chủ. Vui lòng phê duyệt lại ma trận.',
-              code: 'FIRESTORE_MATRIX_HASH_MISMATCH'
-            },
-            { status: 400 }
+          return v6ErrorResponse(
+            'FIRESTORE_MATRIX_HASH_MISMATCH',
+            'Nội dung hoặc phiên bản ma trận gửi lên không khớp với bản ma trận đã phê duyệt trên máy chủ. Vui lòng phê duyệt lại ma trận.',
+            400,
+            { retryable: false }
           );
         }
       }
@@ -1155,7 +1158,7 @@ async function generate(req: Request, authInfo: Awaited<ReturnType<typeof verify
     const historyArchiveWarnings: string[] = [];
     let historyPending=false;
     let historyExams: Array<Record<string,unknown>> = Array.isArray(body.historyExams)?body.historyExams:[];
-    if(useV6History&&!authInfo.isGuest&&!authInfo.idToken)return Response.json({error:'Thiếu xác thực để kiểm tra lịch sử đề.',code:'V6_HISTORY_UNAVAILABLE'},{status:503});
+    if(useV6History&&!authInfo.isGuest&&!authInfo.idToken)return v6ErrorResponse('V6_HISTORY_UNAVAILABLE','Thiếu xác thực để kiểm tra lịch sử đề.',503,{retryable:true});
     if(authInfo.isGuest) { historyExams=guestHistory(userId,body.guestUsage).map(e=>({...e})); historicalQuestions=[];personalQuestionBank=[]; }
     if (authInfo.idToken) {
       const serverHistory = await fetchUserHistoricalQuestionsFromFirestoreServer(
@@ -1332,9 +1335,9 @@ async function generate(req: Request, authInfo: Awaited<ReturnType<typeof verify
         if(authInfo.isGuest){exam.isGuestTrial=true;guestUsage=rememberGuestExam(userId,exam,body.guestUsage);}
         else rememberV6History(userId,[exam]);
         const historyNotice=historyPending?{historyPending:true,historyDuplicateWarning:V6_HISTORY_RECOVERY_NOTICE}:{historyPending:false};
-        if(generateCode102Only)return Response.json({...historyNotice,guestUsage,engineRelease:V6_ENGINE_RELEASE,exam,code102Questions:exam.questions,code102GradingGuide:exam.gradingGuide,isFallback:false,isSampleData:false,isComplete:true,bankVersion:result.bankVersion,matrixFingerprint:result.matrixFingerprint,v6Warnings:result.warnings});
-        return Response.json({...historyNotice,guestUsage,engineRelease:V6_ENGINE_RELEASE,exam,isFallback:false,isSampleData:false,isComplete:true,bankVersion:result.bankVersion,matrixFingerprint:result.matrixFingerprint,v6Warnings:result.warnings,v6Coverage:result.coverage});
-      }catch(error){const e=error as {message?:string;detail?:unknown};return Response.json({error:e.message||'Ngân hàng V6 chưa đáp ứng đặc tả.',code:'V6_CONSTRAINT_UNSATISFIED',detail:e.detail,engineRelease:V6_ENGINE_RELEASE},{status:422});}
+        if(generateCode102Only)return v6JsonResponse({...historyNotice,guestUsage,exam,code102Questions:exam.questions,code102GradingGuide:exam.gradingGuide,isFallback:false,isSampleData:false,isComplete:true,bankVersion:result.bankVersion,matrixFingerprint:result.matrixFingerprint,v6Warnings:result.warnings});
+        return v6JsonResponse({...historyNotice,guestUsage,exam,isFallback:false,isSampleData:false,isComplete:true,bankVersion:result.bankVersion,matrixFingerprint:result.matrixFingerprint,v6Warnings:result.warnings,v6Coverage:result.coverage});
+      }catch(error){const e=error as {message?:string;detail?:unknown};return v6ErrorResponse('MATRIX_INFEASIBLE', e.message||'Ngân hàng V6 chưa đáp ứng đặc tả.', 422, { retryable: false, extra: { originalCode: 'V6_CONSTRAINT_UNSATISFIED', detail: e.detail } });}
     }
 
     const [ai, imageClients] = await Promise.all([
@@ -1891,7 +1894,7 @@ async function generate(req: Request, authInfo: Awaited<ReturnType<typeof verify
       setCachedExamPayload(requestCacheKey, finalPayload);
     }
 
-    return Response.json(finalPayload);
+    return v6JsonResponse(finalPayload);
   } catch (error: unknown) {
     console.info(
       '[generate-exam] Seamless verified bank fallback after error:',
@@ -1932,16 +1935,18 @@ async function generate(req: Request, authInfo: Awaited<ReturnType<typeof verify
         lastCheckedAt: new Date().toISOString(),
         disclaimer: completedExam.disclaimer
       };
-      return Response.json({
+      return v6JsonResponse({
         exam: completedExam,
         isFallback: true,
         isSampleData: false,
         isComplete: true
       });
     }
-    return Response.json(
-      { error: 'Không thể khởi tạo cấu hình ma trận. Thầy/Cô vui lòng kiểm tra lại dữ liệu ma trận.' },
-      { status: 400 }
+    return v6ErrorResponse(
+      'MATRIX_VALIDATION_FAILED',
+      'Không thể khởi tạo cấu hình ma trận. Thầy/Cô vui lòng kiểm tra lại dữ liệu ma trận.',
+      400,
+      { retryable: false }
     );
   }
 }

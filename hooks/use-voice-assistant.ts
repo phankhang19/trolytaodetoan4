@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
+import { apiFetch } from '@/lib/api-url';
 
 export type VoiceAssistantStatus = 'idle' | 'recording' | 'transcribing' | 'error';
 
@@ -92,7 +93,7 @@ export function useVoiceAssistant({
         try {
           const token = await getIdToken();
           if (token) {
-            const resp = await fetch('/api/gemini/live', {
+            const resp = await apiFetch('/api/gemini/live', {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
@@ -228,7 +229,7 @@ export function useVoiceAssistant({
             throw new Error('Phiên đăng nhập đã hết hạn.');
           }
 
-          const res = await fetch('/api/gemini/live', {
+          const res = await apiFetch('/api/gemini/live', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',

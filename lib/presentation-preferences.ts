@@ -26,6 +26,15 @@ export function normalizePresentation(profile?: Partial<TeacherProfile> | null) 
   };
 }
 export const FONT_FILE_ROOT = '/fonts/';
+export function getFontFileRoot(): string {
+  try {
+    const metaEnv = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env;
+    const base = typeof metaEnv?.BASE_URL === 'string' && metaEnv.BASE_URL.trim() ? metaEnv.BASE_URL.trim() : '/';
+    return `${base.replace(/\/+$/, '')}/fonts/`;
+  } catch {
+    return FONT_FILE_ROOT;
+  }
+}
 export const BE_VIETNAM_FILES = {
   normal: 'BeVietnamPro-Regular.ttf', bold: 'BeVietnamPro-Bold.ttf',
   italics: 'BeVietnamPro-Italic.ttf', bolditalics: 'BeVietnamPro-BoldItalic.ttf'

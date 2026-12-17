@@ -1,6 +1,7 @@
 'use client';
 
 import { getGuestToken } from './guest-session';
+import { apiFetch } from './api-url';
 import { normalizePresentation, fontCssFamily } from './presentation-preferences';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { User, onAuthStateChanged } from 'firebase/auth';
@@ -153,10 +154,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setStatus(DEFAULT_GEMINI_KEY_STATUS);
         return;
       }
-      const res = await fetch('/api/teacher/gemini-key', {
+      const res = await apiFetch('/api/teacher/gemini-key', {
         method: 'GET',
         headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(5000)
+        timeoutMs: 5000
       });
       if (!res.ok) {
         setStatus(DEFAULT_GEMINI_KEY_STATUS);
