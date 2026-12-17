@@ -17,7 +17,6 @@
     "preview": "tsx server.ts --production",
     "check": "npm run typecheck && npm run build && npm test",
     "test:react": "node --require ./qa-v6/register-ts.cjs --test qa-v6/react-migration.test.cjs",
-    "test:resilience": "tsx --test qa-v6/v6-plan-resilience.test.cjs",
     "test:esm": "node --require ./qa-v6/register-esm.cjs qa-v6/react-esm-smoke.mjs",
     "test:guest": "node scripts/prepare-runtime.cjs && node qa-v6/guest-flow.cjs",
     "fonts:setup": "node scripts/setup-fonts.cjs",

@@ -4,10 +4,9 @@ import { DocumentFontNotice } from './document-font-notice';
 import { QuestionVisual } from './question-visual';
 import { questionReviewSignature, isQuestionTeacherReviewed, pendingTeacherQuestions } from '@/lib/question-review';
 import { examApprovalSignature, isExamCodeApproved } from '@/lib/exam-approval';
-import { apiFetch } from '@/lib/api-url';
 import { bankApiPath, bankFetch } from '@/lib/bank-api-path';
 import { newGuestId, recordGuestUsage } from '@/lib/guest-session';
-import { requestV6Plan, parseV6JsonResponse, isCurrentV6Exam } from '@/lib/v6-plan-client';
+import { requestV6Plan, isCurrentV6Exam } from '@/lib/v6-plan-client';
 import { V6_ENGINE_RELEASE } from '@/lib/v6-periodic-policy.mjs';
 import { summarizeExamCoverage } from '@/lib/exam-quality-summary';
 import { examDocumentHeader, gradingSections, gradingPolicyNote } from '@/lib/exam-document-presentation';
@@ -858,16 +857,12 @@ export function ExamDetailView() {
   const loadQuestionRevisionOptions = async(slotId:string):Promise<RevisionOptions>=>{
     const token=await getIdToken();
     const res=await bankFetch(bankApiPath(user?.uid,'plan'),{method:'POST',headers:{'Content-Type':'application/json','X-V6-Engine-Release':V6_ENGINE_RELEASE,...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({mode:'revision_options',exam:activeExam,slotId})});
-    const data=await parseV6JsonResponse<RevisionOptions & {error?:string}>(res);
-    if(!Array.isArray(data.yccds))throw new Error(data.error||'Không đọc được danh sách thay câu phù hợp.');
-    return data;
+    const data=await res.json();if(!res.ok||!Array.isArray(data.yccds))throw new Error(data.error||'Không đọc được danh sách thay câu phù hợp.');return data;
   };
   const previewQuestionStructure = async(change:StructureChange):Promise<StructurePreview>=>{
     const token=await getIdToken();
     const res=await bankFetch(bankApiPath(user?.uid,'plan'),{method:'POST',headers:{'Content-Type':'application/json','X-V6-Engine-Release':V6_ENGINE_RELEASE,...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({mode:'preview_question_revision',exam:activeExam,change,historyExams:recentExamHistory([...allExams,activeExam]).map(compactExamHistory)})});
-    const data=await parseV6JsonResponse<StructurePreview & {error?:string}>(res);
-    if(!isCurrentV6Exam(data.exam))throw new Error(data.error||'Chưa kiểm định được phương án mới.');
-    return data;
+    const data=await res.json();if(!res.ok||!isCurrentV6Exam(data.exam))throw new Error(data.error||'Chưa kiểm định được phương án mới.');return data;
   };
   const confirmQuestionStructure = async(preview:StructurePreview)=>{
     if(preview.exam.id!==activeExam.id||preview.baseUpdatedAt!==activeExam.updatedAt||preview.baseMatrixVersion!==activeExam.approvedMatrixVersion)throw new Error('Đề đã thay đổi sau khi lập phương án. Vui lòng tạo lại đề xuất.');
@@ -1361,13 +1356,12 @@ export function ExamDetailView() {
         })
       });
 
-      const data = await parseV6JsonResponse<{
-        error?: string;
-        question?: QuestionItem;
-        gradingItem?: GradingItem;
-        grading?: GradingItem;
-      }>(res);
-      if (data?.error || !data?.question || !(data?.gradingItem || data?.grading)) {
+      const rawText = await res.text();
+      if (!rawText || rawText.trim().startsWith('<')) {
+        throw new Error('Máy chủ AI phản hồi không hợp lệ. Vui lòng thử lại.');
+      }
+      const data = JSON.parse(rawText);
+      if (!res.ok || data?.error || !data?.question || !(data?.gradingItem || data?.grading)) {
         throw new Error(
           data?.error ||
             'Chưa thể tạo câu hỏi mới từ AI lúc này. Hệ thống không tự chèn câu mẫu khi chưa có xác nhận.'
@@ -1664,7 +1658,7 @@ export function ExamDetailView() {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
 
-      const res = await apiFetch('/api/gemini/parse-file', {
+      const res = await fetch('/api/gemini/parse-file', {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -2622,29 +2616,28 @@ export function ExamDetailView() {
         })
       });
 
-      const parsed = await parseV6JsonResponse<{
-        overallComment?: string;
-        suggestions?: QuestionPedagogicalSuggestion[];
-      }>(res);
-      setAiReviewComment(
-        parsed.overallComment ||
-          'Đã rà soát diễn đạt, tính phù hợp lứa tuổi lớp 4, độ nhiễu phương án và hướng dẫn chấm.'
-      );
-      setAiSuggestions(Array.isArray(parsed.suggestions) ? parsed.suggestions : []);
-      showToast({
-        type: 'info',
-        title: 'Đã hoàn tất Rà soát cùng AI',
-        description:
-          Array.isArray(parsed.suggestions) && parsed.suggestions.length > 0
-            ? `Có ${parsed.suggestions.length} gợi ý tinh chỉnh sư phạm để Thầy/Cô tham khảo.`
-            : 'Không phát hiện vấn đề diễn đạt cần chỉnh sửa.'
-      });
+      const rawText = await res.text();
+      if (rawText && !rawText.trim().startsWith('<')) {
+        const parsed = JSON.parse(rawText);
+        setAiReviewComment(
+          parsed.overallComment ||
+            'Đã rà soát diễn đạt, tính phù hợp lứa tuổi lớp 4, độ nhiễu phương án và hướng dẫn chấm.'
+        );
+        setAiSuggestions(Array.isArray(parsed.suggestions) ? parsed.suggestions : []);
+        showToast({
+          type: 'info',
+          title: 'Đã hoàn tất Rà soát cùng AI',
+          description:
+            Array.isArray(parsed.suggestions) && parsed.suggestions.length > 0
+              ? `Có ${parsed.suggestions.length} gợi ý tinh chỉnh sư phạm để Thầy/Cô tham khảo.`
+              : 'Không phát hiện vấn đề diễn đạt cần chỉnh sửa.'
+        });
+      }
     } catch (err) {
       console.warn('Pedagogical review error:', err);
       showToast({
         type: 'warning',
-        title: 'Chưa thể kết nối dịch vụ Rà soát cùng AI lúc này',
-        description: err instanceof Error ? err.message : undefined
+        title: 'Chưa thể kết nối dịch vụ Rà soát cùng AI lúc này'
       });
     } finally {
       setIsAiReviewing(false);
@@ -2796,38 +2789,34 @@ export function ExamDetailView() {
             })
           });
 
-          const data = await parseV6JsonResponse<{
-            exam?: MathExam;
-            code102Questions?: QuestionItem[];
-            code102GradingGuide?: GradingItem[];
-            isSampleData?: boolean;
-            error?: string;
-          }>(res);
-          if(!activeExam.isSampleData && !isCurrentV6Exam(data.exam)) throw new Error('Máy chủ chưa chạy đúng phiên bản V6.');
-          const rawQuestions = Array.isArray(data.code102Questions)
-            ? data.code102Questions
-            : Array.isArray(data.exam?.questions)
-            ? data.exam.questions
-            : [];
-          const rawGrading = Array.isArray(data.code102GradingGuide)
-            ? data.code102GradingGuide
-            : Array.isArray(data.exam?.gradingGuide)
-            ? data.exam.gradingGuide
-            : [];
-          if (rawQuestions.length > 0) {
-            codeQuestions = rawQuestions.map((q: QuestionItem, idx: number) => ({
-              ...q,
-              id: `${q.id}-${codeStr}`,
-              order: idx + 1
-            }));
-            codeGrading = rawGrading.map((g: GradingItem, idx: number) => ({
-              ...g,
-              questionId: codeQuestions![idx]?.id || `${g.questionId}-${codeStr}`,
-              questionOrder: idx + 1
-            }));
-            isVariantSample = Boolean(data.isSampleData ?? data.exam?.isSampleData);
-            usageHistory=mergeV6UsageHistory(usageHistory,data.exam?.v6UsageHistory);
-          }
+          if (res.ok) {
+            const data = await res.json();
+            if(!activeExam.isSampleData && !isCurrentV6Exam(data.exam)) throw new Error('Máy chủ chưa chạy đúng phiên bản V6.');
+            const rawQuestions = Array.isArray(data.code102Questions)
+              ? data.code102Questions
+              : Array.isArray(data.exam?.questions)
+              ? data.exam.questions
+              : [];
+            const rawGrading = Array.isArray(data.code102GradingGuide)
+              ? data.code102GradingGuide
+              : Array.isArray(data.exam?.gradingGuide)
+              ? data.exam.gradingGuide
+              : [];
+            if (rawQuestions.length > 0) {
+              codeQuestions = rawQuestions.map((q: QuestionItem, idx: number) => ({
+                ...q,
+                id: `${q.id}-${codeStr}`,
+                order: idx + 1
+              }));
+              codeGrading = rawGrading.map((g: GradingItem, idx: number) => ({
+                ...g,
+                questionId: codeQuestions![idx]?.id || `${g.questionId}-${codeStr}`,
+                questionOrder: idx + 1
+              }));
+              isVariantSample = Boolean(data.isSampleData ?? data.exam?.isSampleData);
+              usageHistory=mergeV6UsageHistory(usageHistory,data.exam?.v6UsageHistory);
+            }
+          } else { const err=await res.json().catch(()=>({}));variantError=String(err.error||'Chưa tìm được mã đề phù hợp.'); }
         } catch (aiErr) { variantError=aiErr instanceof Error?aiErr.message:'Không kết nối được ngân hàng.'; }
 
         if ((!codeQuestions || !codeGrading) && !activeExam.isSampleData) {
@@ -2980,46 +2969,44 @@ export function ExamDetailView() {
         })
       });
 
-      const parsed = await parseV6JsonResponse<{exam?: MathExam} & Partial<MathExam>>(res);
-      const examPayload = (parsed?.exam || parsed) as MathExam;
-      if ((activeExam.isSampleData || isCurrentV6Exam(examPayload)) && examPayload && Array.isArray(examPayload.questions) && examPayload.questions.length > 0) {
-        await applyUpdatedQuestionsAndGrading(
-          examPayload.questions,
-          examPayload.gradingGuide || activeExam.gradingGuide,
-          `Tạo phiên bản khác (${
-            selectedVariationMode === 'keep_matrix'
-              ? 'Giữ nguyên ma trận'
-              : selectedVariationMode === 'change_context'
-              ? 'Đổi dữ kiện & bối cảnh'
-              : selectedVariationMode === 'diversify_tasks'
-              ? 'Đa dạng kiểu nhiệm vụ'
-              : 'Đề xuất ma trận khác'
-          })`,
-          targetMatrix,
-          false,
-          examPayload.v6UsageHistory,
-          examPayload
-        );
-        setIsVariationModalOpen(false);
-        showToast({
-          type: 'success',
-          title: 'Đã sinh phiên bản đề mới!',
-          description: 'Phiên bản trước đó đã được lưu trong Lịch sử để Thầy/Cô so sánh hoặc khôi phục.'
-        });
-        return;
+      const rawText = await res.text();
+      if (rawText && !rawText.trim().startsWith('<')) {
+        const parsed = JSON.parse(rawText);
+        const examPayload = parsed?.exam || parsed;
+        if (res.ok && (activeExam.isSampleData || isCurrentV6Exam(examPayload)) && examPayload && Array.isArray(examPayload.questions) && examPayload.questions.length > 0) {
+          await applyUpdatedQuestionsAndGrading(
+            examPayload.questions,
+            examPayload.gradingGuide || activeExam.gradingGuide,
+            `Tạo phiên bản khác (${
+              selectedVariationMode === 'keep_matrix'
+                ? 'Giữ nguyên ma trận'
+                : selectedVariationMode === 'change_context'
+                ? 'Đổi dữ kiện & bối cảnh'
+                : selectedVariationMode === 'diversify_tasks'
+                ? 'Đa dạng kiểu nhiệm vụ'
+                : 'Đề xuất ma trận khác'
+            })`,
+            targetMatrix,
+            false,
+            examPayload.v6UsageHistory,
+            examPayload
+          );
+          setIsVariationModalOpen(false);
+          showToast({
+            type: 'success',
+            title: 'Đã sinh phiên bản đề mới!',
+            description: 'Phiên bản trước đó đã được lưu trong Lịch sử để Thầy/Cô so sánh hoặc khôi phục.'
+          });
+          return;
+        }
       }
       showToast({
         type: 'warning',
-        title: 'Chưa thể sinh phiên bản mới từ ngân hàng V6 lúc này',
+        title: 'Chưa thể sinh phiên bản mới từ AI lúc này',
         description: 'Thầy/Cô vui lòng thử lại sau giây lát.'
       });
     } catch (e) {
       console.warn('Variation error:', e);
-      showToast({
-        type: 'warning',
-        title: 'Chưa thể sinh phiên bản đề mới',
-        description: e instanceof Error ? e.message : 'Thầy/Cô vui lòng thử lại sau giây lát.'
-      });
     } finally {
       setIsGeneratingVariation(false);
     }
@@ -4413,9 +4400,9 @@ export function ExamDetailView() {
                         setIsSavingDoc(true);
                         try {
                           const token = await getIdToken();
-                          const res = await bankFetch(bankApiPath(user?.uid, 'plan'), {method:'POST',headers:{'Content-Type':'application/json','X-V6-Engine-Release':V6_ENGINE_RELEASE,...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({mode:'revise_matrix',exam:activeExam,matrix:approvedRows,historyExams:recentExamHistory([...allExams, activeExam]).map(compactExamHistory)})});
-                          const data = await parseV6JsonResponse<{exam?: MathExam; retainedOrders?: number[]}>(res);
-                          if (!isCurrentV6Exam(data.exam)) throw new Error('Chưa tìm được tổ hợp thay thế đúng phiên bản V6.');
+                          const res = await bankFetch(bankApiPath(user?.uid, 'plan'), {method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({mode:'revise_matrix',exam:activeExam,matrix:approvedRows,historyExams:recentExamHistory([...allExams, activeExam]).map(compactExamHistory)})});
+                          const data = await res.json();
+                          if (!res.ok || !isCurrentV6Exam(data.exam)) throw new Error(data.error || 'Chưa tìm được tổ hợp thay thế đúng phiên bản V6.');
                           const revised: MathExam = data.exam;
                           await applyUpdatedQuestionsAndGrading(revised.questions,revised.gradingGuide,`Điều chỉnh ma trận v${revised.approvedMatrixVersion}`,revised.matrix,false,revised.v6UsageHistory,revised);
                           const resolvedUid = user?.uid || activeExam.userId;

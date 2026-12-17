@@ -18,8 +18,7 @@ import {
 } from './math-format';
 import { sanitizeExamDisplayFields } from './text-sanitizer';
 import { isExamCodeApproved } from './exam-approval';
-import { apiFetch } from './api-url';
-import { normalizeDocumentFont, documentFontSize, BE_VIETNAM_FILES, TIMES_PDF_FILES, ROBOTO_PDF_FILES, getFontFileRoot, fontCssFamily } from './presentation-preferences';
+import { normalizeDocumentFont, documentFontSize, BE_VIETNAM_FILES, TIMES_PDF_FILES, ROBOTO_PDF_FILES, FONT_FILE_ROOT, fontCssFamily } from './presentation-preferences';
 import { examDocumentHeader, gradingSections, gradingPolicyNote, matrixDisplayRows, matrixDisplayHeaders, specificationDisplayRows } from './exam-document-presentation';
 
 const MANDATORY_DRAFT_DISCLAIMER =
@@ -88,7 +87,7 @@ function loadBundledFont(file: string): Promise<Uint8Array> {
   let existing=bundledFontLoads.get(file);if(existing)return existing;
   existing=(async()=>{
     if(typeof window!=='undefined'){
-      const response=await fetch(getFontFileRoot()+file);
+      const response=await fetch(FONT_FILE_ROOT+file);
       if(!response.ok)throw new Error('Không tải được phông chữ nội bộ: '+file);
       return new Uint8Array(await response.arrayBuffer());
     }
@@ -579,7 +578,7 @@ export async function rasterizeQuestionVisualToPng(
     try {
       const { auth } = await import('./firebase');
       const token = await auth.currentUser?.getIdToken() || (await import('./guest-session')).getGuestToken();
-      const apiRes = await apiFetch('/api/export/svg-to-png', {
+      const apiRes = await fetch('/api/export/svg-to-png', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
@@ -1925,8 +1924,7 @@ export function buildPrintableExamHtml(rawExam: MathExam, mode: ExportDocumentMo
 
   const fontName = normalizeDocumentFont(options?.examFont);
   const fontSize = `${documentFontSize(options?.examFontSize)}pt`;
-  const fontRoot = getFontFileRoot();
-  const fontBase = typeof window!=='undefined' ? new URL(fontRoot,window.location.origin).href : fontRoot;
+  const fontBase = typeof window!=='undefined' ? new URL(FONT_FILE_ROOT,window.location.origin).href : FONT_FILE_ROOT;
   const fontFaces = fontName==='Times New Roman' ? ['Regular','Bold','Italic','BoldItalic'].map(style=>`@font-face{font-family:'Noto Serif';src:url('${fontBase}NotoSerif-${style}.ttf') format('truetype');font-style:${style.includes('Italic')?'italic':'normal'};font-weight:${style.includes('Bold')?'700':'400'};font-display:swap;}`).join('') : fontName==='Be Vietnam Pro' ? Object.entries(BE_VIETNAM_FILES).map(([style,file])=>`@font-face{font-family:'Be Vietnam Pro';src:url('${fontBase}${file}') format('truetype');font-style:${style.includes('italics')?'italic':'normal'};font-weight:${style.includes('bold')?'700':'400'};font-display:swap;}`).join('') : `@font-face{font-family:'Roboto';src:url('${fontBase}Roboto-Variable.ttf') format('truetype');font-style:normal;font-weight:100 900;font-display:swap;}`;
 
   return `<!DOCTYPE html>

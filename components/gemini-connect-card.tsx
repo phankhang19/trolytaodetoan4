@@ -20,7 +20,6 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
-import { apiFetch } from '@/lib/api-url';
 import { AIAvatar, useToast } from './ui-shared';
 
 interface CapabilityProbeItem {
@@ -97,7 +96,7 @@ export function GeminiConnectCard({
         throw new Error('Phiên đăng nhập Google đã hết hạn. Vui lòng đăng nhập lại.');
       }
 
-      const res = await apiFetch('/api/teacher/gemini-key', {
+      const res = await fetch('/api/teacher/gemini-key', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -154,7 +153,7 @@ export function GeminiConnectCard({
         throw new Error('Phiên đăng nhập Google đã hết hạn.');
       }
 
-      const res = await apiFetch('/api/teacher/gemini-key', {
+      const res = await fetch('/api/teacher/gemini-key', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -191,7 +190,7 @@ export function GeminiConnectCard({
         throw new Error('Phiên đăng nhập Google đã hết hạn.');
       }
 
-      const res = await apiFetch('/api/teacher/gemini-key', {
+      const res = await fetch('/api/teacher/gemini-key', {
         method: 'DELETE',
         headers: {
           Authorization: `Bearer ${token}`

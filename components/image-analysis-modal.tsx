@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { useExam } from '@/lib/exam-context';
 import { useAuth } from '@/lib/auth-context';
-import { apiFetch } from '@/lib/api-url';
 import {
   ExtractedImageProblem,
   GradingItem,
@@ -121,7 +120,7 @@ export function ImageAnalysisModal({ isOpen, onClose }: ImageAnalysisModalProps)
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
 
-      const res = await apiFetch('/api/gemini/analyze-image', {
+      const res = await fetch('/api/gemini/analyze-image', {
         method: 'POST',
         headers,
         body: JSON.stringify({

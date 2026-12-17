@@ -1,5 +1,4 @@
 import { verifyBankAccess } from '@/lib/guest-bank-server';
-import { v6ErrorResponse } from '@/server/v6-response';
 import { Type } from '@google/genai';
 import {
   getGeminiClientForUser,
@@ -53,11 +52,9 @@ export async function POST(req: Request) {
   try {
     const authInfo = await verifyBankAccess(req);
     if (!authInfo.authenticated) {
-      return v6ErrorResponse(
-        'AUTH_REQUIRED',
-        authInfo.authError || 'Phiên làm việc không hợp lệ.',
-        401,
-        { retryable: false }
+      return Response.json(
+        { error: authInfo.authError || 'Phiên làm việc không hợp lệ.' },
+        { status: 401 }
       );
     }
     const body = await req.json();
@@ -85,9 +82,7 @@ export async function POST(req: Request) {
       const targetQuestion: QuestionItem | undefined = body.question;
       const targetGrading: GradingItem | undefined = body.gradingItem || body.grading;
       if (!targetQuestion) {
-        return v6ErrorResponse('INVALID_REQUEST', 'Thiếu thông tin câu hỏi.', 400, {
-          retryable: false
-        });
+        return Response.json({ error: 'Thiếu thông tin câu hỏi.' }, { status: 400 });
       }
       const fallbackExplanation = [
         `**Mục tiêu đánh giá (YCCĐ):** ${sanitizeDisplayText(targetQuestion.learningObjective || targetQuestion.topic)}`,
@@ -141,9 +136,7 @@ Trình bày súc tích bằng tiếng Việt chuẩn sư phạm (tối đa 160 t
       const targetGrading: GradingItem | undefined = body.gradingItem || body.grading;
       const clientIssues: string[] = Array.isArray(body.localIssues) ? body.localIssues : [];
       if (!targetQuestion) {
-        return v6ErrorResponse('INVALID_REQUEST', 'Thiếu thông tin câu hỏi.', 400, {
-          retryable: false
-        });
+        return Response.json({ error: 'Thiếu thông tin câu hỏi.' }, { status: 400 });
       }
       const arith = verifyQuestionArithmetic(targetQuestion, targetGrading);
       const sync = verifyQuestionGradingSync(targetQuestion, targetGrading);
@@ -243,11 +236,9 @@ Trả về DUY NHẤT JSON: {"passed": true/false, "notes": ["nhận xét ngắn
       };
 
       if (!promptText) {
-        return v6ErrorResponse(
-          'INVALID_REQUEST',
-          'Thầy/Cô vui lòng nhập yêu cầu điều chỉnh ma trận cụ thể.',
-          400,
-          { retryable: false }
+        return Response.json(
+          { error: 'Thầy/Cô vui lòng nhập yêu cầu điều chỉnh ma trận cụ thể.' },
+          { status: 400 }
         );
       }
 

@@ -1,7 +1,6 @@
 import { mergeV6UsageHistory } from './v6-history';
 import { clientFirestoreBudget, cloudOperation } from './firestore-budget';
 import { readAccountLocal, updateAccountLocal, writeAccountLocal } from './account-local-store';
-import { apiFetch } from './api-url';
 import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getFirestore,
@@ -1150,7 +1149,7 @@ export async function approveCommunityExamModerationFirestore(
     }
     const idToken = await currentUser.getIdToken();
     // Item 15: Call backend route /api/community/moderate which verifies admin identity
-    const res = await apiFetch('/api/community/moderate', {
+    const res = await fetch('/api/community/moderate', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1188,7 +1187,7 @@ async function callVerifiedCommunityInteractApi(payload: {
     throw new Error('Thầy/Cô cần đăng nhập để thực hiện thao tác này.');
   }
   const idToken = await currentUser.getIdToken();
-  const res = await apiFetch('/api/community/interact', {
+  const res = await fetch('/api/community/interact', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

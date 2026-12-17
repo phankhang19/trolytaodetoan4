@@ -1,6 +1,6 @@
 'use client';
 import { bankApiPath, bankFetch } from '@/lib/bank-api-path';
-import { requestV6Plan, parseV6JsonResponse } from '@/lib/v6-plan-client';
+import { requestV6Plan } from '@/lib/v6-plan-client';
 import { periodicStructureIssues, policyContext, V6_ENGINE_RELEASE } from '@/lib/v6-periodic-policy.mjs';
 import { useExam } from '@/lib/exam-context';
 import { recentExamHistory, compactExamHistory } from '@/lib/v6-history';
@@ -462,9 +462,6 @@ export function InteractiveMatrixCard({
     setIsPlanning(true); setPlanError(null); setShowHeaderOverflow(false);
     try {
       const plan = await requestV6Plan(config,await getIdToken(),{historyExams:historyExams()});
-      if (!Array.isArray(plan.matrix) || plan.matrix.length === 0) {
-        throw new Error('Máy chủ V6 chưa trả về bảng ma trận hợp lệ.');
-      }
       setAiProposal(null); setScoreBalancePreview(null); setLockedRowIds([]);
       commitRowsUpdate(plan.matrix);
     } catch(error) { setPlanError(error instanceof Error?error.message:'Chưa lập được ma trận V6. Ma trận hiện tại được giữ nguyên.'); }
@@ -481,30 +478,21 @@ export function InteractiveMatrixCard({
       const checked: ReturnType<typeof generateAlternativeMatrixProposals> = [];
       const signature = (matrix: MatrixRow[]) => JSON.stringify(expandMatrixToSlots(matrix,config).map(s=>[s.type,s.level,s.score,s.lessonIds,s.officialYccdId,s.assessmentSkill,s.assessmentContent]));
       const seen = new Set([signature(rows)]);
-      let lastErrorMessage = '';
       for(let i=0;i<3;i++){
         try {
           // If teacher locked rows, validate the exact proposed rows; otherwise let V6 plan afresh.
           const candidate = candidates[i];
           if(lockedRowIds.length && !candidate) continue;
           const plan = await requestV6Plan(config,token,{matrix:candidate?.matrix,historyExams:historyExams()});
-          if (!Array.isArray(plan.matrix) || plan.matrix.length === 0) continue;
-          const nextMatrix = candidate?.matrix || plan.matrix;
-          const key = signature(nextMatrix);
+          const key = signature(plan.matrix);
           if(seen.has(key)) continue;
           seen.add(key);
-          checked.push({id:`v6-option-${i}`,label:`Phương án ${checked.length+1}`,description:'Đã kiểm tra khả năng đáp ứng của ngân hàng V6 theo cấu hình.',matrix:nextMatrix});
-        } catch(error) {
-          lastErrorMessage = error instanceof Error ? error.message : 'Một phương án chưa đáp ứng.';
-          setPlanError(lastErrorMessage);
-        }
+          checked.push({id:`v6-option-${i}`,label:`Phương án ${checked.length+1}`,description:'Đã kiểm tra khả năng đáp ứng của ngân hàng V6 theo cấu hình.',matrix:candidate?.matrix || plan.matrix});
+        } catch(error) { setPlanError(error instanceof Error?error.message:'Một phương án chưa đáp ứng.'); }
       }
       setAlternativeProposals(checked);
-      if(!checked.length) {
-        setPlanError(lastErrorMessage || 'Chưa tìm được phương án khác phù hợp với cấu hình và các vị trí đã khóa. Ma trận hiện tại được giữ nguyên.');
-      } else {
-        setPlanError(null);
-      }
+      if(!checked.length)setPlanError('Chưa tìm được phương án khác phù hợp với cấu hình và các vị trí đã khóa. Ma trận hiện tại được giữ nguyên.');
+      else setPlanError(null);
     } catch(error) { setPlanError(error instanceof Error?error.message:'Chưa lập được phương án V6.'); }
     finally { setIsPlanning(false); }
   };
@@ -569,13 +557,9 @@ export function InteractiveMatrixCard({
           lockedRowIds: effectiveLockedRowIds
         })
       });
-      const data = await parseV6JsonResponse<{
-        proposal?: MatrixAiProposal;
-        error?: string;
-        message?: string;
-      }>(res);
-      if (data.error) {
-        setAiError(data.error);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) {
+        setAiError(data.error || 'Không thể điều chỉnh ma trận lúc này.');
       } else if (data.proposal) {
         const proposal = data.proposal as MatrixAiProposal;
         if(!proposal.clarificationNeeded && proposal.validation?.isValid){

@@ -5,7 +5,6 @@ import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import express from 'express';
 import { createApiHandler, isApiRequest } from './server/http-adapter';
-import { handleApiCors } from './server/cors-policy';
 import { apiRoutes } from './server/routes';
 import { isPermittedPreviewHost } from './server/preview-host-policy';
 import { V6_ENGINE_RELEASE } from './lib/v6-periodic-policy.mjs';
@@ -73,23 +72,18 @@ async function main() {
     });
   }
 
+  // Safe diagnostics are available even when the V6 runtime is unavailable.
+  app.get('/api/_health', (_req, res) => {
+    res.status(runtimeReady ? 200 : 500).set('Cache-Control', 'no-store').json({
+      status: runtimeReady ? 'ready' : 'data_unavailable',
+      engineRelease: V6_ENGINE_RELEASE,
+      mode,
+    });
+  });
   app.use((req, res, next) => {
     res.setHeader('X-V6-Engine-Release', V6_ENGINE_RELEASE);
     if (isApiRequest(req) || req.path === '/' || req.headers.accept?.includes('text/html')) res.setHeader('Cache-Control', 'no-store');
-    if (isApiRequest(req) && handleApiCors(req, res)) return;
     next();
-  });
-
-  // Safe diagnostics are available even when the V6 runtime is unavailable.
-  app.get('/api/_health', (_req, res) => {
-    res.status(runtimeReady ? 200 : 503).set('Cache-Control', 'no-store').json({
-      status: runtimeReady ? 'ready' : 'data_unavailable',
-      code: runtimeReady ? 'OK' : 'BANK_NOT_READY',
-      message: runtimeReady ? 'Hệ thống V6 đã sẵn sàng.' : 'Ngân hàng V6 đang khởi tạo hoặc chưa sẵn sàng.',
-      engineRelease: V6_ENGINE_RELEASE,
-      mode,
-      retryable: !runtimeReady
-    });
   });
 
   if (!runtimeReady) {
@@ -97,15 +91,7 @@ async function main() {
       if ((req.method === 'GET' || req.method === 'HEAD') && !isApiRequest(req) && (req.path === '/' || req.headers.accept?.includes('text/html'))) {
         res.status(500).type('html').send(startupErrorPage());
       } else {
-        const msg = 'Ngân hàng V6 chưa sẵn sàng. Kiểm tra dữ liệu nguồn và nhật ký khởi chạy.';
-        res.status(503).json({
-          status: 'error',
-          code: 'BANK_NOT_READY',
-          message: msg,
-          error: msg,
-          engineRelease: V6_ENGINE_RELEASE,
-          retryable: true
-        });
+        res.status(503).json({ error: 'Ngân hàng V6 chưa sẵn sàng. Kiểm tra dữ liệu nguồn và nhật ký khởi chạy.' });
       }
     });
   } else {
@@ -146,21 +132,7 @@ async function main() {
     }
   }
 
-  app.use((req, res) => {
-    if (isApiRequest(req)) {
-      const msg = 'Không tìm thấy API.';
-      res.status(404).json({
-        status: 'error',
-        code: 'API_ENDPOINT_NOT_FOUND',
-        message: msg,
-        error: msg,
-        engineRelease: V6_ENGINE_RELEASE,
-        retryable: false
-      });
-      return;
-    }
-    res.status(404).json({ error: 'Không tìm thấy tài nguyên.' });
-  });
+  app.use((_req, res) => res.status(404).json({ error: 'Không tìm thấy tài nguyên.' }));
   const server = http.listen(port, '0.0.0.0', () => {
     console.log(`[React/Vite + V6 Node API ${V6_ENGINE_RELEASE}] ${mode} http://0.0.0.0:${port}${runtimeReady ? '' : ' (DATA NOT READY)'}`);
   });

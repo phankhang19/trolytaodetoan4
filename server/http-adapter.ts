@@ -2,8 +2,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
-import { V6_ENGINE_RELEASE } from '../lib/v6-periodic-policy.mjs';
-import { v6ErrorResponse } from './v6-response';
 
 export type ApiHandler = (request: Request) => Response | Promise<Response>;
 export type ApiModule = Record<string, unknown>;
@@ -79,7 +77,6 @@ export async function sendWebResponse(res: ServerResponse, response: Response, h
   const cookies = response.headers.getSetCookie();
   if (cookies.length) res.setHeader('set-cookie', cookies);
   if (!res.hasHeader('cache-control')) res.setHeader('cache-control', 'no-store');
-  if (!res.hasHeader('x-v6-engine-release')) res.setHeader('x-v6-engine-release', V6_ENGINE_RELEASE);
   if (head || !response.body) { if (response.body) await response.body.cancel(); res.end(); return; }
   // Preserve streaming Gemini responses, instead of buffering or converting them to JSON.
   res.flushHeaders();
@@ -93,12 +90,12 @@ export function createApiHandler(routes: ApiRoutes, limit = MAX_REQUEST_BYTES) {
     try {
       const path = pathnameOf(req).replace(/\/$/, '') || '/';
       const route = routes.get(path);
-      if (!route) { req.resume(); await sendWebResponse(res, v6ErrorResponse('API_ENDPOINT_NOT_FOUND', 'Không tìm thấy API.', 404, { retryable: false })); return; }
+      if (!route) { req.resume(); await sendWebResponse(res, Response.json({error:'Không tìm thấy API.'}, {status:404})); return; }
       const method = (req.method || 'GET').toUpperCase();
       const effective = method === 'HEAD' && route.methods.includes('GET') ? 'GET' : method;
       if (!route.methods.includes(effective)) {
         req.resume(); const allow = [...route.methods, ...(route.methods.includes('GET') ? ['HEAD'] : [])].join(', ');
-        await sendWebResponse(res, v6ErrorResponse('API_ENDPOINT_NOT_FOUND', 'Phương thức không được hỗ trợ.', 405, { retryable: false, headers: { Allow: allow } }), method === 'HEAD'); return;
+        await sendWebResponse(res, Response.json({error:'Phương thức không được hỗ trợ.'}, {status:405, headers:{Allow:allow}}), method==='HEAD'); return;
       }
       const request = await toWebRequest(req, controller.signal, limit);
       const module = await route.load();
@@ -114,8 +111,7 @@ export function createApiHandler(routes: ApiRoutes, limit = MAX_REQUEST_BYTES) {
       // Do not expose request bodies, tokens, API keys, or raw exception stacks.
       if (status === 500) console.error('[api] Handler failed:', error instanceof Error ? error.name : 'UnknownError');
       const message = error instanceof HttpError ? error.message : 'Máy chủ gặp lỗi khi xử lý yêu cầu.';
-      const code = status === 413 ? 'MATRIX_VALIDATION_FAILED' : status >= 500 ? 'BACKEND_NOT_READY' : 'INVALID_API_RESPONSE';
-      await sendWebResponse(res, v6ErrorResponse(code, message, status, { retryable: status >= 500 }), req.method === 'HEAD');
+      await sendWebResponse(res, Response.json({error:message}, {status}), req.method==='HEAD');
     } finally { res.off('close', onClose); }
   };
 }
