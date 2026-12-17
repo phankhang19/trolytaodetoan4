@@ -23,11 +23,6 @@ export async function requestV6Plan(config: ExamConfig, token: string | null | u
   });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401) throw new Error('Phiên truy cập không hợp lệ. Vui lòng xác nhận lại chế độ khách hoặc đăng nhập Google.');
-  if (data.engineRelease !== V6_ENGINE_RELEASE) throw new Error('Phiên bản máy chủ và giao diện không khớp. Hãy khởi động lại ứng dụng, tải lại trang và lập ma trận mới.');
-  if (!response.ok || data.status !== 'feasible' || !Array.isArray(data.matrix) || !data.matrix.length || !data.config) {
-    const missing = (data.detail?.missing || []).map((x: {position:number;groups:number}) => `Câu ${x.position}: ${x.groups} nhóm phù hợp`).join('; ');
-    throw new Error([data.message || data.error || 'Chưa tìm được tổ hợp đúng yêu cầu.', missing].filter(Boolean).join(' '));
-  }
   return data as V6PlanResult;
 }
 
