@@ -7,12 +7,14 @@ const root = process.cwd();
 const privateDirs = ['server-bank','runtime-data','server','app/api','qa-v6','qa-release','scripts','_original_zip18','_migration_backup','.aistudio','.next','.next-dev'];
 const privateFiles = ['server.ts','lib/gemini-server.ts','lib/api-key-crypto.ts','lib/v6-bank-server.ts','lib/guest-bank-server.ts','lib/firebase-server-auth.ts','lib/exam-fallback-engine.ts','lib/file-parser.ts','lib/visual-generator.ts','ngan_hang_toan4_v5.txt','firestore.rules','firebase-blueprint.json'];
 const deny = ['.env','.env.*','*.{crt,pem,key}','**/.git/**','**/node_modules/.cache/**',...privateDirs.map(p=>`**/${p}/**`),...privateFiles.map(p=>`**/${p}`),'**/xem_*.html','**/QA_*.md','**/*.original.txt'];
+
 function privateModule(id: string) {
   const absolute = id.split('?')[0];
   if (!isAbsolute(absolute)) return false;
   const p = relative(root,absolute).replace(/\\/g,'/');
   return privateDirs.some(dir=>p===dir||p.startsWith(dir+'/')) || privateFiles.includes(p) || /^xem_.*\.html$/.test(p) || /^\.env(?:\.|$)/.test(p) || p.startsWith('QA_');
 }
+
 function protectServerModules(): Plugin {
   return {
     name:'protect-private-server-source', enforce:'pre',
@@ -21,7 +23,9 @@ function protectServerModules(): Plugin {
     },
   };
 }
+
 export default defineConfig({
+  base: process.env.GITHUB_ACTIONS === 'true' ? '/trolytaodetoan4/' : '/',
   plugins: [protectServerModules(),react()],
   resolve:{alias:{'@':resolve(root)}},
   // Only explicitly public VITE_PUBLIC_ variables are exposed to the client.
