@@ -13,14 +13,12 @@ import {
 } from './curriculum-data';
 import { runComprehensiveExamAudit, computeMatrixIntegrityHash, validateExamForExport } from './exam-rules';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 export interface V6EngineBridge {
-  planForApp: (input: any, options?: { solve?: boolean }) => any;
-  generateForApp: (input: any) => any;
-  reviseForApp: (input: any) => Promise<any>;
-  questionRevisionCandidates: (input: any) => any[];
+  planForApp: (input: unknown, options?: { solve?: boolean }) => unknown;
+  generateForApp: (input: unknown) => unknown;
+  reviseForApp: (input: unknown) => Promise<unknown>;
+  questionRevisionCandidates: (input: unknown) => unknown[];
 }
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 export interface V6CoreDeps {
   bridge: V6EngineBridge;
@@ -505,13 +503,11 @@ export async function previewV6QuestionRevisionCore(
       requiresVisual: r.requiresVisual,
       objectiveUnit: isObjectiveType(change.type) ? unit : undefined,
       objectiveItemCount: isObjectiveType(change.type) ? target.score / unit : undefined,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      subItemSpecs: (r.subItemSpecs || []).map((x: any) => ({
+      subItemSpecs: (r.subItemSpecs || []).map((x: Record<string, unknown>) => ({
         ...x,
-        ...(typeof x.score === 'number' ? { score: (x.score * target.score) / r.question.score } : {})
+        ...(typeof x.score === 'number' ? { score: (x.score * target.score) / (r.question?.score || 1) } : {})
       })),
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      secondaryLearningObjectives: r.additionalYccd?.map((x: any) => x.text) || [],
+      secondaryLearningObjectives: (r.additionalYccd || []).map((x: Record<string, unknown>) => String(x.text || '')),
       isCustomized: true
     };
     const slots = original.map((s) => (s.slotId === target.slotId ? candidate : s));

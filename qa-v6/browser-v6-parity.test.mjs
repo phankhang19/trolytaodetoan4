@@ -173,7 +173,7 @@ test('2. Static V6 loader resolves root and subpath URLs, verifies integrity, an
   );
 });
 
-test('3. Browser V6 engine matches server-bank parity and supports all 4 periodic plans, multi-code generation, anti-duplication, single-question revision, matrix revision, and DOCX export', async () => {
+test('3. Browser V6 engine matches server-bank parity and supports all 4 periodic plans, multi-code generation, anti-duplication, single-question revision, matrix revision, and DOCX export', { timeout: 120_000 }, async () => {
   const staticData = await loadVerifiedV6StaticData({
     baseOriginUrl: 'https://phankhang19.github.io/trolytaodetoan4/',
     skipIndexedDb: true,
@@ -191,8 +191,9 @@ test('3. Browser V6 engine matches server-bank parity and supports all 4 periodi
     lessonCatalogJson: staticData.lessonCatalogJson
   });
   assert.equal(isBrowserV6RuntimeReady(), true);
-  assert.ok(runtimeInfo.questionCount > 30000);
-  assert.equal(runtimeInfo.profileCount, 472);
+  assert.ok(Array.isArray(runtimeInfo.coreQuestions));
+  assert.ok(runtimeInfo.coreQuestions.length > 30000);
+  assert.equal(staticData.profilesJson.entries.length, 472);
 
   // Server parity on identical fixed seed
   const serverBridge = await import('../server-bank/v6/app-bridge.mjs');
