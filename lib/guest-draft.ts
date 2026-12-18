@@ -55,6 +55,16 @@ async function operate<T>(owner: string, mode: IDBTransactionMode, action: (stor
   });
 }
 
+function hasGuestDraftContent(exam: MathExam | undefined): boolean {
+  if (!exam) return false;
+  return Boolean(
+    exam.questions?.length ||
+      exam.matrix?.length ||
+      (exam.conversationHistory && exam.conversationHistory.length > 1) ||
+      exam.config?.learningScope
+  );
+}
+
 export async function readGuestDraft(owner: string): Promise<GuestDraftRecord | null> {
   const record = await operate<GuestDraftRecord | null>(owner, 'readonly', (store, done, fail) => {
     const req = store.get(owner);
@@ -65,7 +75,7 @@ export async function readGuestDraft(owner: string): Promise<GuestDraftRecord | 
   const time = Date.parse(record.updatedAt || '');
   if (record.owner !== owner || record.exam?.userId !== owner ||
       !Number.isFinite(time) || time < Date.now() - GUEST_DRAFT_TTL_MS || time > Date.now() + 60_000 ||
-      !Array.isArray(record.exam.questions)) {
+      !Array.isArray(record.exam.questions) || !hasGuestDraftContent(record.exam)) {
     await clearGuestDraft(owner);
     return null;
   }
@@ -74,7 +84,7 @@ export async function readGuestDraft(owner: string): Promise<GuestDraftRecord | 
 
 export async function writeGuestDraft(owner: string, exam: MathExam): Promise<void> {
   if (exam.userId !== owner || !guestUid(owner)) throw new Error('Không thể lưu đề của phiên khác.');
-  if (!exam.questions?.length) return;
+  if (!hasGuestDraftContent(exam)) return;
   // Keep one document only. No archives, personal account or provider credentials.
   const workingExam: MathExam = {
     ...exam,

@@ -9,7 +9,7 @@ import type { ExamConfig, MathExam, MatrixRow, MatrixSlotSpec, QuestionItem } fr
 import { V6ApiError, type V6ApiErrorCode, isAbortError } from './api-url';
 import { V6_ENGINE_RELEASE } from './v6-periodic-policy.mjs';
 import { compactExamHistory, mergeV6UsageHistory, recentExamHistory } from './v6-history';
-import { readOwnerV6Usage, recordOwnerV6Usage } from './v6-indexeddb';
+import { readOwnerV6Usage, recordOwnerV6Usage, clearMemoryBankCache } from './v6-indexeddb';
 import { resolveStaticV6BaseUrl, loadVerifiedV6StaticData } from './v6-static-loader';
 import type { WorkerRequestMessage, WorkerResponseMessage, SerializedWorkerError } from './v6-worker';
 
@@ -157,11 +157,12 @@ async function invokeDirectFallback(
   if (!appBridge.isBrowserV6RuntimeReady()) {
     if (!fallbackInitPromise) {
       fallbackInitPromise = (async () => {
-        const staticData = await loadVerifiedV6StaticData({
-          baseOriginUrl: options.baseOriginUrl,
-          forceReload: options.forceReload,
-          onProgress: options.onProgress
-        });
+        let staticData: Awaited<ReturnType<typeof loadVerifiedV6StaticData>> | null =
+          await loadVerifiedV6StaticData({
+            baseOriginUrl: options.baseOriginUrl,
+            forceReload: options.forceReload,
+            onProgress: options.onProgress
+          });
         appBridge.initBrowserV6Runtime({
           bankText: staticData.bankText,
           bankSha256: staticData.bankSha256,
@@ -170,6 +171,8 @@ async function invokeDirectFallback(
           officialSourcesJson: staticData.officialSourcesJson,
           lessonCatalogJson: staticData.lessonCatalogJson
         });
+        staticData = null;
+        clearMemoryBankCache();
       })().catch((e) => {
         fallbackInitPromise = null;
         throw e;
@@ -282,6 +285,25 @@ let warmupPromise: Promise<{
   profileCount: number;
   source: 'indexeddb' | 'network';
 }> | null = null;
+
+/**
+ * Returns true only on desktop / higher-memory browsers where eager background V6 warmup is safe.
+ * On mobile phones (iPhone/iPad/Android) or <=4GB deviceMemory, V6 initializes lazily only when needed.
+ */
+export function shouldWarmupBrowserV6OnMount(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isMobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const isTouchMacIpad =
+    /Macintosh/i.test(ua) && typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 1;
+  if (isMobileUa || isTouchMacIpad) return false;
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  if (typeof mem === 'number' && mem <= 4) return false;
+  if (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 767px)').matches) {
+    return false;
+  }
+  return true;
+}
 
 export async function warmupBrowserV6(
   options: { forceReload?: boolean; onStatusMessage?: (msg: string) => void } = {}

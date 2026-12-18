@@ -5302,7 +5302,7 @@ export function ExamDetailView() {
               <motion.aside initial={{opacity:0,x:24}} animate={{opacity:1,x:0}} exit={{opacity:0,x:24}} transition={{duration:0.2}}
                 data-testid="right-question-revision-panel"
                 style={{'--ai-panel-width':`${aiPanelWidth}px`} as React.CSSProperties}
-                className="fixed inset-x-0 bottom-0 max-h-[88vh] rounded-t-3xl z-50 lg:inset-y-0 lg:right-0 lg:left-auto lg:max-h-full lg:rounded-none lg:w-[var(--ai-panel-width)] lg:static lg:z-10 bg-white border-t lg:border-t-0 lg:border-l border-slate-200/90 flex flex-col shrink-0 shadow-2xl lg:shadow-none no-print relative">
+                className="fixed inset-x-0 bottom-0 max-h-[88dvh] pb-[env(safe-area-inset-bottom)] lg:pb-0 rounded-t-3xl z-50 lg:inset-y-0 lg:right-0 lg:left-auto lg:max-h-full lg:rounded-none lg:w-[var(--ai-panel-width)] lg:static lg:z-10 bg-white border-t lg:border-t-0 lg:border-l border-slate-200/90 flex flex-col shrink-0 shadow-2xl lg:shadow-none no-print relative">
                 <div onMouseDown={handleStartResizeAiPanel} title="Kéo để thay đổi chiều rộng" className="hidden lg:block absolute left-0 top-0 bottom-0 w-1.5 -ml-0.5 cursor-col-resize hover:bg-indigo-500/30 z-30" />
                 <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto my-2 lg:hidden"/>
                 {(() => {
@@ -5519,7 +5519,7 @@ export function ExamDetailView() {
           <button
             type="button"
             onClick={() => setIsAiPanelOpen(true)}
-            className="md:hidden fixed bottom-5 right-5 z-30 px-4 py-2.5 rounded-full bg-gradient-to-r from-[#6366F1] to-[#3B82F6] text-white font-bold text-xs shadow-lg shadow-indigo-500/30 flex items-center gap-2 no-print btn-interactive"
+            className="md:hidden fixed bottom-[max(1.25rem,calc(0.75rem+env(safe-area-inset-bottom)))] right-4 z-30 min-h-[44px] px-4 py-2.5 rounded-full bg-gradient-to-r from-[#6366F1] to-[#3B82F6] text-white font-bold text-xs shadow-lg shadow-indigo-500/30 flex items-center gap-2 no-print btn-interactive"
           >
             <Sparkles className="w-4 h-4" />
             <span>Sửa từng câu</span>

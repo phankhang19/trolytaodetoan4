@@ -11,7 +11,11 @@ import {
   isCurrentV6Exam,
   isAbortError
 } from '@/lib/v6-plan-client';
-import { warmupBrowserV6, generateWithBrowserV6 } from '@/lib/v6-browser-engine';
+import {
+  warmupBrowserV6,
+  shouldWarmupBrowserV6OnMount,
+  generateWithBrowserV6
+} from '@/lib/v6-browser-engine';
 
 import { compactExamHistory, recentExamHistory } from '@/lib/v6-history';
 
@@ -349,7 +353,9 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
   const stagePopoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    void warmupBrowserV6().catch(() => undefined);
+    if (shouldWarmupBrowserV6OnMount()) {
+      void warmupBrowserV6().catch(() => undefined);
+    }
     return () => {
       planAbortControllerRef.current?.abort();
     };
@@ -3423,6 +3429,13 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
           ref={textareaRef}
           rows={1}
           value={inputMessage}
+          onFocus={() => {
+            if (typeof window !== 'undefined' && window.innerWidth < 768) {
+              window.setTimeout(() => {
+                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+              }, 220);
+            }
+          }}
           onChange={(e) => {
             setInputMessage(e.target.value);
             e.currentTarget.style.height = 'auto';
@@ -3489,8 +3502,8 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
     >
       {/* Subtle Step Progress Pill Strip (Compact 28px, shown only when in conversation) */}
       {!isHomeState && (
-        <div className="shrink-0 px-4 py-1.5 bg-white/70 backdrop-blur-xs border-b border-indigo-50 flex items-center justify-between text-xs text-slate-500 z-10">
-          <div className="flex items-center gap-1.5 font-medium">
+        <div className="shrink-0 px-3 sm:px-4 py-1.5 bg-white/70 backdrop-blur-xs border-b border-indigo-50 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-slate-500 z-10">
+          <div className="flex items-center gap-1.5 font-medium min-w-0">
             <span className="text-[#6366F1] font-bold">Toán 4</span>
             <span>•</span>
             <span className="text-slate-700">
@@ -3499,7 +3512,7 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
             <span>•</span>
             <span>Bài {currentConfig.startLessonId || 1}–{currentConfig.endLessonId || 17}</span>
           </div>
-          <div className="flex items-center gap-1 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1 text-[11px]">
             {COMPACT_STAGES.map((st, idx) => {
               const isDone = Math.max(...st.matchStages) < activeStage || (st.id === 'exam' && hasCompletedExam);
               const isCurr = st.matchStages.includes(activeStage);
@@ -3521,7 +3534,7 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
         ref={feedContainerRef}
         onScroll={handleFeedScroll}
         aria-label="Không gian làm việc cùng Trợ lý tạo đề Toán 4"
-        className={`flex-1 overflow-y-auto px-3 sm:px-6 ${
+        className={`flex-1 overflow-y-auto overscroll-contain px-3 sm:px-6 ${
           isHomeState ? 'flex flex-col py-2 sm:py-4' : 'py-4 sm:py-6 space-y-5'
         }`}
       >
@@ -4149,7 +4162,7 @@ function ChatWorkspaceSession({ onOpenImageModal, onOpenAuth }: ChatWorkspacePro
       </AnimatePresence>
 
       {/* 3. Sticky Bottom Composer (Always pinned to bottom, never scrolls away) */}
-      <footer className="sticky bottom-0 shrink-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-100/90 px-3 sm:px-6 py-2.5">
+      <footer className="chat-composer-footer sticky bottom-0 shrink-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-100/90 px-3 sm:px-6 py-2.5">
         {renderComposerBox()}
       </footer>
 

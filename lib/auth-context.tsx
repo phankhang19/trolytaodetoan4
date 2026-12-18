@@ -98,28 +98,39 @@ const AuthContext = createContext<AuthContextType>({
   getIdToken: async () => null
 });
 
-function clearAccountTemporaryStorage(preserveUid?: string | null) {
+function clearLegacyDemoKeys() {
   if (typeof window === 'undefined') return;
   try {
     localStorage.removeItem('mascos_demo_user');
     localStorage.removeItem('mascos_demo_profile');
-    // Retire the old guest-session flag; do not import or delete legacy guest exam data.
     localStorage.removeItem('toan4_guest_mode_v1');
-    const keysToRemove: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
+  } catch {
+    // ignore storage access errors
+  }
+}
+
+function clearAccountTemporaryStorage(
+  preserveUid?: string | null,
+  options: { clearScopedTempKeys?: boolean } = {}
+) {
+  if (typeof window === 'undefined') return;
+  clearLegacyDemoKeys();
+  if (!options.clearScopedTempKeys) return;
+  try {
+    const ssKeysToRemove: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const k = sessionStorage.key(i);
       if (!k) continue;
-      if (
-        k.startsWith('mascos_chat_draft_') ||
-        k.startsWith('mascos_active_chat_') // Account-scoped durable caches must survive logout and account switches.
-      ) {
-        keysToRemove.push(k);
+      const isScopedTemp = k.startsWith('toan4:temp:');
+      const isOtherAccountSession =
+        k.startsWith('toan4:account:') && (!preserveUid || !k.startsWith(`toan4:account:${preserveUid}:`));
+      if (isScopedTemp || isOtherAccountSession) {
+        ssKeysToRemove.push(k);
       }
     }
-    for (const k of keysToRemove) {
-      localStorage.removeItem(k);
+    for (const k of ssKeysToRemove) {
+      sessionStorage.removeItem(k);
     }
-    sessionStorage.clear();
   } catch {
     // ignore storage access errors
   }
@@ -215,7 +226,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setTeacherProfile(null);
           setNeedsOnboarding(false);
           setGeminiKeyStatus(DEFAULT_GEMINI_KEY_STATUS);
-          clearAccountTemporaryStorage(null);
+          clearAccountTemporaryStorage(null, { clearScopedTempKeys: true });
           try { await logoutTeacher(); } catch { /* still keep the workspace locked */ }
           if (reqId === activeAuthReqId) {
             setIsProfileLoaded(true);
@@ -226,7 +237,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Cloud health is measured by the actual optional sync, not an extra billed read.
         setTeacherProfile((prev) => (prev && prev.userId === firebaseUser.uid ? prev : null));
         setNeedsOnboarding(false);
-        clearAccountTemporaryStorage(firebaseUser.uid);
+        clearAccountTemporaryStorage(firebaseUser.uid, { clearScopedTempKeys: false });
         setGuestOwner(null);
         setGuestPresentation(normalizePresentation());
         setUser(firebaseUser);
@@ -304,7 +315,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      clearAccountTemporaryStorage(null);
+      clearAccountTemporaryStorage(null, { clearScopedTempKeys: false });
       setUser(null);
       setTeacherProfile(null);
       setNeedsOnboarding(false);
@@ -415,7 +426,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOutUser = async () => {
-    clearAccountTemporaryStorage(null);
+    clearAccountTemporaryStorage(null, { clearScopedTempKeys: true });
     setUser(null);
     setTeacherProfile(null);
     setNeedsOnboarding(false);

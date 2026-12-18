@@ -256,3 +256,50 @@ dialog[aria-labelledby="guest-presentation-title"]{margin:auto;max-width:calc(10
 }
 .document-paper :where(table) { max-width:100%; }
 .document-paper :where(td,th) { overflow-wrap:break-word; }
+
+/* Dynamic viewport height with 100vh fallback for older mobile browsers */
+.app-shell { height:100vh; height:100dvh; max-width:100vw; }
+
+@media (max-width:767px) {
+  html, body {
+    overscroll-behavior-y:none;
+    overflow-x:clip;
+  }
+  .app-shell {
+    overflow-x:clip;
+  }
+  .app-topbar[data-hidden="false"] {
+    padding-top:max(5px, env(safe-area-inset-top));
+    padding-left:max(8px, env(safe-area-inset-left));
+    padding-right:max(8px, env(safe-area-inset-right));
+  }
+  .chat-composer-footer {
+    padding-bottom:max(0.625rem, env(safe-area-inset-bottom));
+    padding-left:max(0.75rem, env(safe-area-inset-left));
+    padding-right:max(0.75rem, env(safe-area-inset-right));
+  }
+  /* Prevent iOS Safari auto-zoom on input focus without touching exam paper typography */
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select):not(.document-paper *) {
+    font-size:max(16px, 1em) !important;
+  }
+  /* Comfortable mobile touch targets on primary composer & modal actions */
+  .chat-composer button,
+  [role="dialog"] button {
+    min-height:40px;
+  }
+  /* Safe wrapping for long URLs, math strings, and error notices on narrow phones */
+  :is(.chat-bubble, [role="dialog"], [role="status"]) :where(p, span, li, div) {
+    overflow-wrap:anywhere;
+  }
+  /* Momentum scroll containment inside main scrollpanes */
+  .exam-paper-scroll,
+  .app-main > main {
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;
+  }
+  /* Reduce GPU/compositing RAM cost of backdrop blur filters on mobile WebKit */
+  [class*="backdrop-blur"] {
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+}

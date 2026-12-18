@@ -9,11 +9,13 @@ import {
   RefreshCw,
   ExternalLink,
   LogOut,
-  AlertTriangle
+  AlertTriangle,
+  Copy,
+  Check
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useExam } from '@/lib/exam-context';
-import { formatFirebaseAuthError } from '@/lib/firebase';
+import { detectMobileAuthEnvironment, formatFirebaseAuthError } from '@/lib/firebase';
 import { AIAvatar, useToast } from './ui-shared';
 
 interface LoginModalProps {
@@ -35,8 +37,14 @@ export function LoginModal({ isOpen, onClose, standaloneScreen = false, onConfir
     signOutUser
   } = useAuth();
   const { showToast } = useToast();
-  const { activeExam } = useExam();
-  const allowLogin = () => !isGuest || !activeExam?.questions.length || window.confirm('Đề khách đang mở sẽ không được chuyển sang tài khoản Google. Hãy xuất tệp trước khi đăng nhập. Bạn muốn tiếp tục?');
+  const { activeExam, hasActiveGuestDraft, downloadCurrentExamForGuest } = useExam();
+  const hasGuestWorkToPreserve = Boolean(
+    isGuest &&
+      (hasActiveGuestDraft ||
+        activeExam?.questions?.length ||
+        activeExam?.matrix?.length ||
+        (activeExam?.conversationHistory && activeExam.conversationHistory.length > 1))
+  );
   const [authError, setAuthError] = useState<{
     code: string;
     message: string;
@@ -44,6 +52,13 @@ export function LoginModal({ isOpen, onClose, standaloneScreen = false, onConfir
     domainToAuthorize?: string;
   } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+  const [pendingSwitchMode, setPendingSwitchMode] = useState<'popup' | 'redirect' | null>(null);
+  const mobileAuthEnv = React.useMemo(() => detectMobileAuthEnvironment(), []);
+
+  useEffect(() => {
+    if (!isOpen) setPendingSwitchMode(null);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || standaloneScreen) return;
@@ -54,8 +69,53 @@ export function LoginModal({ isOpen, onClose, standaloneScreen = false, onConfir
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, standaloneScreen, onClose]);
 
-  const handleGoogleLogin = async () => {
-    if(!allowLogin())return;
+  const handleCopyCurrentUrl = async () => {
+    if (typeof window === 'undefined') return;
+    const targetUrl = window.location.href;
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(targetUrl);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = targetUrl;
+        ta.setAttribute('readonly', 'true');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      setCopiedUrl(true);
+      window.setTimeout(() => setCopiedUrl(false), 2500);
+      showToast({
+        type: 'success',
+        title: 'Đã sao chép địa chỉ website',
+        description: `Thầy/Cô hãy dán vào trình duyệt ${mobileAuthEnv.isIos ? 'Safari' : 'Chrome'} để đăng nhập Google.`
+      });
+    } else {
+      showToast({
+        type: 'info',
+        title: 'Địa chỉ website',
+        description: targetUrl
+      });
+    }
+  };
+
+  const runGooglePopupLogin = async () => {
+    if (loading) return;
+    setPendingSwitchMode(null);
     setAuthError(null);
     setLoading(true);
     try {
@@ -73,8 +133,9 @@ export function LoginModal({ isOpen, onClose, standaloneScreen = false, onConfir
     }
   };
 
-  const handleRedirectLogin = async () => {
-    if(!allowLogin())return;
+  const runGoogleRedirectLogin = async () => {
+    if (loading) return;
+    setPendingSwitchMode(null);
     setAuthError(null);
     setLoading(true);
     try {
@@ -85,6 +146,24 @@ export function LoginModal({ isOpen, onClose, standaloneScreen = false, onConfir
     }
   };
 
+  const handleGoogleLogin = async () => {
+    if (loading) return;
+    if (hasGuestWorkToPreserve) {
+      setPendingSwitchMode('popup');
+      return;
+    }
+    await runGooglePopupLogin();
+  };
+
+  const handleRedirectLogin = async () => {
+    if (loading) return;
+    if (hasGuestWorkToPreserve) {
+      setPendingSwitchMode('redirect');
+      return;
+    }
+    await runGoogleRedirectLogin();
+  };
+
   const cardContent = (
     <motion.div
       initial={{ opacity: 0, scale: 0.96, y: 8 }}
@@ -92,7 +171,7 @@ export function LoginModal({ isOpen, onClose, standaloneScreen = false, onConfir
       exit={{ opacity: 0, scale: 0.96, y: 8 }}
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
       onClick={(e) => e.stopPropagation()}
-      className="bg-gradient-to-b from-[#F8FAFF] to-white border border-indigo-100 rounded-[26px] w-full max-w-md shadow-[0_24px_60px_-15px_rgba(99,102,241,0.22),0_4px_16px_rgba(15,23,42,0.06)] p-6 space-y-5 text-xs relative overflow-hidden"
+      className="bg-gradient-to-b from-[#F8FAFF] to-white border border-indigo-100 rounded-[26px] w-full max-w-md max-h-[90dvh] overflow-y-auto shadow-[0_24px_60px_-15px_rgba(99,102,241,0.22),0_4px_16px_rgba(15,23,42,0.06)] p-5 sm:p-6 space-y-5 text-xs relative"
     >
       <div
         className="pointer-events-none absolute -top-20 -right-20 w-44 h-44 rounded-full bg-gradient-to-br from-indigo-400/15 via-blue-400/10 to-pink-300/15 blur-2xl"
@@ -190,6 +269,30 @@ export function LoginModal({ isOpen, onClose, standaloneScreen = false, onConfir
         </div>
       ) : (
         <div className="space-y-4 relative">
+          {mobileAuthEnv.isInAppBrowser && (
+            <div className="p-3.5 bg-indigo-50/90 border border-indigo-200 text-indigo-950 rounded-2xl text-xs space-y-2.5">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-bold text-indigo-950">
+                    Đang mở trong {mobileAuthEnv.inAppBrowserName || 'ứng dụng nhắn tin'}
+                  </p>
+                  <p className="leading-relaxed text-indigo-900">
+                    Google không cho phép đăng nhập trực tiếp bên trong trình duyệt nhúng. Thầy/Cô vẫn có thể dùng chế độ khách ngay, hoặc mở liên kết bằng{' '}
+                    <strong>{mobileAuthEnv.isIos ? 'Safari' : 'Chrome'}</strong> để đăng nhập Google.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyCurrentUrl}
+                className="w-full min-h-[40px] py-2 px-3 bg-white hover:bg-indigo-100/70 border border-indigo-200 text-indigo-700 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+              >
+                {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedUrl ? 'Đã sao chép địa chỉ website' : 'Sao chép địa chỉ website'}</span>
+              </button>
+            </div>
+          )}
           {authError && (
             <div className="p-3.5 bg-amber-50/90 border border-amber-200 text-amber-950 rounded-2xl text-xs space-y-2">
               <div className="flex items-start gap-2">
@@ -211,6 +314,55 @@ export function LoginModal({ isOpen, onClose, standaloneScreen = false, onConfir
                   <span>Đăng nhập bằng chuyển hướng (Redirect)</span>
                 </button>
               )}
+            </div>
+          )}
+
+          {pendingSwitchMode && (
+            <div className="p-3.5 bg-amber-50/90 border border-amber-200 text-amber-950 rounded-2xl text-xs space-y-2.5">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-bold text-amber-950">
+                    Đang có bản nháp ở chế độ khách
+                  </p>
+                  <p className="leading-relaxed text-amber-900">
+                    Bản nháp khách sẽ được giữ riêng trên thiết bị (không tự động chuyển sang tài khoản Google). Thầy/Cô có thể tải đề khách trước hoặc tiếp tục đăng nhập Google ngay.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-col gap-2">
+                {Boolean(activeExam?.questions?.length) && (
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void downloadCurrentExamForGuest()}
+                    className="w-full min-h-[40px] py-2 px-3 bg-white hover:bg-amber-100/70 border border-amber-300 text-amber-900 rounded-xl font-bold text-xs"
+                  >
+                    Tải đề khách (.docx) trước khi đăng nhập
+                  </button>
+                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => setPendingSwitchMode(null)}
+                    className="flex-1 min-h-[40px] py-2 px-3 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl font-semibold text-xs"
+                  >
+                    Ở lại chế độ khách
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      if (pendingSwitchMode === 'redirect') void runGoogleRedirectLogin();
+                      else void runGooglePopupLogin();
+                    }}
+                    className="flex-1 min-h-[40px] py-2 px-3 bg-[#4F46E5] hover:bg-[#4338CA] text-white rounded-xl font-bold text-xs"
+                  >
+                    Giữ bản nháp &amp; Đăng nhập
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 

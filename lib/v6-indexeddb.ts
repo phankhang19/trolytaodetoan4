@@ -120,6 +120,10 @@ export async function writeCachedBankBundle(bundle: Omit<CachedBankBundle, 'key'
   }
 }
 
+export function clearMemoryBankCache(): void {
+  memoryBankMap.clear();
+}
+
 export async function readOwnerV6Usage(ownerId: string): Promise<{
   mergedUsage?: V6UsageHistory;
   recentExams: Array<Record<string, unknown>>;

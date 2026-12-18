@@ -4,6 +4,7 @@
 import type { ExamConfig, MatrixRow, QuestionItem } from './types';
 import { V6_ENGINE_RELEASE } from './v6-periodic-policy.mjs';
 import { loadVerifiedV6StaticData } from './v6-static-loader';
+import { clearMemoryBankCache } from './v6-indexeddb';
 import {
   initBrowserV6Runtime,
   isBrowserV6RuntimeReady,
@@ -83,13 +84,14 @@ async function ensureWorkerRuntime(
   if (isBrowserV6RuntimeReady()) return;
   if (!initPromise) {
     initPromise = (async () => {
-      const staticData = await loadVerifiedV6StaticData({
-        baseOriginUrl,
-        forceReload,
-        onProgress: (message) => {
-          self.postMessage({ id, kind: 'progress', message } satisfies WorkerResponseMessage);
-        }
-      });
+      let staticData: Awaited<ReturnType<typeof loadVerifiedV6StaticData>> | null =
+        await loadVerifiedV6StaticData({
+          baseOriginUrl,
+          forceReload,
+          onProgress: (message) => {
+            self.postMessage({ id, kind: 'progress', message } satisfies WorkerResponseMessage);
+          }
+        });
       lastSource = staticData.source;
       self.postMessage({
         id,
@@ -104,6 +106,8 @@ async function ensureWorkerRuntime(
         officialSourcesJson: staticData.officialSourcesJson,
         lessonCatalogJson: staticData.lessonCatalogJson
       });
+      staticData = null;
+      clearMemoryBankCache();
     })().catch((err) => {
       initPromise = null;
       throw err;

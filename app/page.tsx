@@ -82,7 +82,7 @@ function MainWorkspaceContent() {
   };
 
   return (
-    <div className="app-shell h-screen w-full overflow-hidden print:h-auto print:w-auto print:overflow-visible flex bg-[#F7F9FF] text-[#0F172A]">
+    <div className="app-shell h-dvh min-h-0 w-full overflow-hidden print:h-auto print:w-auto print:overflow-visible flex bg-[#F7F9FF] text-[#0F172A]">
       <Sidebar
         onOpenLogin={openAuthModal}
         onOpenAuth={openAuthModal}

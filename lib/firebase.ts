@@ -1273,9 +1273,62 @@ export async function deleteCommunityExamFirestore(communityId: string): Promise
 }
 
 // Authentication helpers
+export interface MobileAuthEnvironment {
+  isMobile: boolean;
+  isIos: boolean;
+  isAndroid: boolean;
+  isInAppBrowser: boolean;
+  inAppBrowserName: string | null;
+}
+
+export function detectMobileAuthEnvironment(userAgent?: string): MobileAuthEnvironment {
+  const ua =
+    userAgent ??
+    (typeof navigator !== 'undefined' && typeof navigator.userAgent === 'string'
+      ? navigator.userAgent
+      : '');
+  const isIos =
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (/Macintosh/i.test(ua) &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.maxTouchPoints === 'number' &&
+      navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isMobile = isIos || isAndroid || /Mobile|Tablet/i.test(ua);
+
+  let inAppBrowserName: string | null = null;
+  if (/Zalo/i.test(ua)) inAppBrowserName = 'Zalo';
+  else if (/FBAN|FBAV|FB_IAB|Messenger/i.test(ua)) inAppBrowserName = 'Facebook / Messenger';
+  else if (/Instagram/i.test(ua)) inAppBrowserName = 'Instagram';
+  else if (/BytedanceWebview|musical_ly|TikTok/i.test(ua)) inAppBrowserName = 'TikTok';
+  else if (/\bLine\//i.test(ua)) inAppBrowserName = 'LINE';
+  else if (/MicroMessenger/i.test(ua)) inAppBrowserName = 'WeChat';
+  else if (isAndroid && /;\s*wv\)/i.test(ua)) inAppBrowserName = 'trình duyệt trong ứng dụng';
+
+  return {
+    isMobile,
+    isIos,
+    isAndroid,
+    isInAppBrowser: Boolean(inAppBrowserName),
+    inAppBrowserName
+  };
+}
+
+let activePopupLoginPromise: Promise<User> | null = null;
+
 export async function loginWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+  if (activePopupLoginPromise) {
+    return activePopupLoginPromise;
+  }
+  activePopupLoginPromise = (async () => {
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
+  })();
+  try {
+    return await activePopupLoginPromise;
+  } finally {
+    activePopupLoginPromise = null;
+  }
 }
 
 export async function loginWithGoogleRedirect(): Promise<void> {
@@ -1302,12 +1355,21 @@ export function formatFirebaseAuthError(error: unknown): {
   const code = String(errObj?.code || 'auth/unknown');
   const currentHost =
     typeof window !== 'undefined' ? window.location.hostname : 'domain hiện tại';
+  const env = detectMobileAuthEnvironment();
 
-  if (code === 'auth/popup-closed-by-user') {
+  if (env.isInAppBrowser) {
+    return {
+      code,
+      message: `Ứng dụng ${env.inAppBrowserName || 'này'} không hỗ trợ đăng nhập Google trực tiếp. Thầy/Cô hãy bấm "Sao chép địa chỉ website" bên trên rồi mở bằng ${env.isIos ? 'Safari' : 'Chrome'}.`,
+      canUseRedirect: false
+    };
+  }
+
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/user-cancelled') {
     return {
       code,
       message:
-        'Cửa sổ đăng nhập Google đã được đóng trước khi hoàn tất. Thầy/Cô vui lòng nhấn "Tiếp tục với Google" để đăng nhập lại.',
+        'Cửa sổ đăng nhập Google đã được đóng trước khi hoàn tất. Thầy/Cô vui lòng bấm lại "Đăng nhập bằng Google" để tiếp tục.',
       canUseRedirect: false
     };
   }
@@ -1315,9 +1377,22 @@ export function formatFirebaseAuthError(error: unknown): {
   if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request') {
     return {
       code,
+      message: env.isIos
+        ? 'Safari trên iPhone/iPad đang chặn cửa sổ bật lên (Popup). Thầy/Cô vui lòng cho phép mở cửa sổ bật lên khi Safari hỏi (hoặc tắt Chặn cửa sổ bật lên trong Cài đặt → Safari), sau đó bấm lại nút Đăng nhập bằng Google.'
+        : 'Trình duyệt đang chặn cửa sổ bật lên (Popup). Thầy/Cô hãy cho phép mở Popup cho trang web này rồi thử lại.',
+      canUseRedirect: !env.isIos
+    };
+  }
+
+  if (
+    code === 'auth/web-storage-unsupported' ||
+    code === 'auth/operation-not-supported-in-this-environment'
+  ) {
+    return {
+      code,
       message:
-        'Trình duyệt đang chặn cửa sổ bật lên (Popup). Thầy/Cô có thể cho phép Popup hoặc nhấn "Đăng nhập bằng chuyển hướng" bên dưới.',
-      canUseRedirect: true
+        'Trình duyệt đang ở chế độ ẩn danh hoặc chặn lưu trữ phiên đăng nhập. Thầy/Cô vui lòng mở bằng trình duyệt Safari/Chrome thông thường (không dùng tab riêng tư).',
+      canUseRedirect: false
     };
   }
 
@@ -1335,7 +1410,7 @@ export function formatFirebaseAuthError(error: unknown): {
       code,
       message:
         'Kết nối mạng bị gián đoạn khi xác thực với Google. Thầy/Cô vui lòng kiểm tra mạng và thử lại.',
-      canUseRedirect: true
+      canUseRedirect: false
     };
   }
 
@@ -1343,8 +1418,8 @@ export function formatFirebaseAuthError(error: unknown): {
     code,
     message:
       errObj?.message ||
-      'Không thể hoàn tất xác thực Google lúc này. Thầy/Cô có thể thử phương thức chuyển hướng hoặc kiểm tra cấu hình miền.',
-    canUseRedirect: true
+      'Không thể hoàn tất xác thực Google lúc này. Thầy/Cô vui lòng mở bằng Safari hoặc Chrome và thử lại.',
+    canUseRedirect: !env.isIos
   };
 }
 

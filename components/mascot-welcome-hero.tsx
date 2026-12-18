@@ -130,12 +130,29 @@ export function MascotWelcomeHero({
   robotState = 'idle',
   children
 }: MascotWelcomeHeroProps) {
-  const { currentExam, openExamDetailTab, setActiveView } = useExam();
+  const { currentExam, allExams, setCurrentExam, openExamDetailTab, setActiveView } = useExam();
   const { isGoogleAuthenticated } = useAuth();
   const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 });
   const [isBlinking, setIsBlinking] = useState(false);
 
+  const recentIncompleteGoogleDraft = React.useMemo(() => {
+    if (!isGoogleAuthenticated || currentExam) return null;
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    return (
+      allExams.find((ex) => {
+        if (ex.questions?.length) return false;
+        const hasDraftProgress = Boolean(
+          ex.matrix?.length || (ex.conversationHistory && ex.conversationHistory.length > 1)
+        );
+        if (!hasDraftProgress) return false;
+        const t = Date.parse(ex.updatedAt || ex.createdAt || '');
+        return Number.isFinite(t) && t >= cutoff;
+      }) || null
+    );
+  }, [isGoogleAuthenticated, currentExam, allExams]);
+
   useEffect(() => {
+    if (typeof window === 'undefined' || window.matchMedia?.('(pointer: coarse)').matches) return;
     const handleMouseMove = (e: MouseEvent) => {
       const normX = (e.clientX / window.innerWidth - 0.5) * 9;
       const normY = (e.clientY / window.innerHeight - 0.5) * 7;
@@ -399,46 +416,57 @@ export function MascotWelcomeHero({
         </div>
       </div>
 
-      {/* Smart Resume Card: tiếp tục đề của tài khoản Google hiện tại. */}
-      {currentExam && isGoogleAuthenticated && (
-        <motion.div
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="max-w-5xl w-full mx-auto mb-2 sm:mb-2.5 p-2 sm:p-2.5 rounded-xl border shadow-2xs flex items-center justify-between gap-2.5 bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-blue-500/10 border-emerald-200/80"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <div
-              className="w-8 h-8 rounded-lg text-white flex items-center justify-center shadow-xs shrink-0 bg-emerald-500"
-            >
-              <FileText className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span
-                  className="text-[10px] font-bold px-1.5 py-0.2 rounded-full border bg-emerald-100 text-emerald-800 border-emerald-200"
-                >
-                  Tiếp tục đề đang làm
-                </span>
-                <span className="text-[10px] text-slate-500 truncate">
-                  {currentExam.durationMinutes}p • {currentExam.questions?.length || 0} câu
-                </span>
-              </div>
-              <h4 className="font-extrabold text-slate-900 text-xs truncate mt-0.5">
-                {currentExam.title}
-              </h4>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => openExamDetailTab('student_exam', currentExam)}
-            className="px-3 py-1.5 rounded-lg text-white font-bold text-xs flex items-center gap-1 shadow-xs shrink-0 transition-colors cursor-pointer bg-emerald-600 hover:bg-emerald-700"
+      {/* Smart Resume Card: tiếp tục đề hoặc phiên tạo đề đang dở của tài khoản Google hiện tại. */}
+      {((currentExam && isGoogleAuthenticated) || recentIncompleteGoogleDraft) && (() => {
+        const targetDraft = currentExam || recentIncompleteGoogleDraft!;
+        const hasQuestions = Boolean(targetDraft.questions?.length);
+        return (
+          <motion.div
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="max-w-5xl w-full mx-auto mb-2 sm:mb-2.5 p-2 sm:p-2.5 rounded-xl border shadow-2xs flex items-center justify-between gap-2.5 bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-blue-500/10 border-emerald-200/80"
           >
-            <span>Tiếp tục chỉnh sửa</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </motion.div>
-      )}
+            <div className="flex items-center gap-2 min-w-0">
+              <div
+                className="w-8 h-8 rounded-lg text-white flex items-center justify-center shadow-xs shrink-0 bg-emerald-500"
+              >
+                <FileText className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="text-[10px] font-bold px-1.5 py-0.2 rounded-full border bg-emerald-100 text-emerald-800 border-emerald-200"
+                  >
+                    {hasQuestions ? 'Tiếp tục đề đang làm' : 'Khôi phục phiên tạo đề đang dở'}
+                  </span>
+                  <span className="text-[10px] text-slate-500 truncate">
+                    {targetDraft.durationMinutes}p • {hasQuestions ? `${targetDraft.questions?.length || 0} câu` : `${targetDraft.matrix?.length || 0} hàng ma trận`}
+                  </span>
+                </div>
+                <h4 className="font-extrabold text-slate-900 text-xs truncate mt-0.5">
+                  {targetDraft.title}
+                </h4>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (hasQuestions) {
+                  openExamDetailTab('student_exam', targetDraft);
+                } else {
+                  setCurrentExam(targetDraft);
+                  setActiveView('chat');
+                }
+              }}
+              className="px-3 py-1.5 min-h-[36px] rounded-lg text-white font-bold text-xs flex items-center gap-1 shadow-xs shrink-0 transition-colors cursor-pointer bg-emerald-600 hover:bg-emerald-700"
+            >
+              <span>{hasQuestions ? 'Tiếp tục chỉnh sửa' : 'Tiếp tục tạo đề'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </motion.div>
+        );
+      })()}
 
       {/* 4 Light Aurora Pastel Exam Period Cards: 4 Columns on lg desktop, 2 on sm, 1 on mobile */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-2.5 max-w-5xl w-full mx-auto">

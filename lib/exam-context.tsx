@@ -382,15 +382,24 @@ export function ExamProvider({ children }: { children: React.ReactNode }) {
   const restoreGuestDraft = useCallback(async () => {
     const uid = guestOwner;
     if (!uid || accountRef.current !== uid) return;
-    if (currentExam?.questions?.length && !window.confirm('Thầy/Cô đang có một đề mới trên màn hình. Khôi phục bản nháp cũ sẽ thay thế đề đang mở. Thầy/Cô muốn tiếp tục?')) return;
+    const hasCurrentWork = Boolean(
+      currentExam?.questions?.length ||
+        currentExam?.matrix?.length ||
+        (currentExam?.conversationHistory && currentExam.conversationHistory.length > 1)
+    );
+    if (hasCurrentWork && !window.confirm('Thầy/Cô đang có một phiên tạo đề mới trên màn hình. Khôi phục bản nháp cũ sẽ thay thế phiên đang mở. Thầy/Cô muốn tiếp tục?')) return;
     try {
       const saved = await readGuestDraft(uid);
       guestDraftPending.current = false;
       setGuestDraftAvailable(false);
       if (saved?.exam && accountRef.current === uid) {
         setCurrentExam(saved.exam);
-        setActiveView('detail');
-        setActiveDetailTab('student_exam');
+        if (saved.exam.questions?.length) {
+          setActiveView('detail');
+          setActiveDetailTab('student_exam');
+        } else {
+          setActiveView('chat');
+        }
       }
     } catch {
       setGuestDraftStatus('unavailable');
@@ -409,19 +418,36 @@ export function ExamProvider({ children }: { children: React.ReactNode }) {
   }, [guestOwner]);
 
   useEffect(() => {
-    const uid=guestOwner;
-    if (!uid || authUid || !currentExam?.questions?.length || currentExam.userId!==uid ||
-        guestDraftChecked.current!==uid || guestDraftPending.current) return;
-    const timer=window.setTimeout(() => {
-      if (accountRef.current!==uid) return;
+    const uid = guestOwner;
+    const hasGuestWork = Boolean(
+      currentExam &&
+        (currentExam.questions?.length ||
+          currentExam.matrix?.length ||
+          (currentExam.conversationHistory && currentExam.conversationHistory.length > 1) ||
+          currentExam.config?.learningScope)
+    );
+    if (!uid || authUid || !hasGuestWork || currentExam?.userId !== uid ||
+        guestDraftChecked.current !== uid || guestDraftPending.current) return;
+    const persistDraft = () => {
+      if (accountRef.current !== uid || !currentExam) return;
       setGuestDraftStatus('saving');
-      void writeGuestDraft(uid,currentExam).then(() => {
-        if (accountRef.current===uid) { setGuestDraftError(null); setGuestDraftStatus('ready'); }
+      void writeGuestDraft(uid, currentExam).then(() => {
+        if (accountRef.current === uid) { setGuestDraftError(null); setGuestDraftStatus('ready'); }
       }).catch(e => {
-        if (accountRef.current===uid) { setGuestDraftStatus('unavailable'); setGuestDraftError(e instanceof Error?e.message:'Không lưu tạm được bản nháp.'); }
+        if (accountRef.current === uid) { setGuestDraftStatus('unavailable'); setGuestDraftError(e instanceof Error ? e.message : 'Không lưu tạm được bản nháp.'); }
       });
-    },450);
-    return () => window.clearTimeout(timer);
+    };
+    const timer = window.setTimeout(persistDraft, 450);
+    const flushOnHide = () => {
+      if (document.visibilityState === 'hidden') persistDraft();
+    };
+    window.addEventListener('pagehide', persistDraft);
+    document.addEventListener('visibilitychange', flushOnHide);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pagehide', persistDraft);
+      document.removeEventListener('visibilitychange', flushOnHide);
+    };
   },[guestOwner,authUid,currentExam,guestDraftAvailable]);
   const applyDeviceState = useCallback((uid: string, state: ExamDeviceState) => {
     if(accountRef.current!==uid)return;
