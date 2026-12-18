@@ -30,7 +30,7 @@
     "test:stage4": "node scripts/prepare-runtime.cjs && node --require ./qa-v6/register-ts.cjs --test qa-v6/stage4-structured-revision.cjs && node --test qa-v6/visual-review-regression.test.cjs qa-v6/stage4-visual-coverage.cjs qa-v6/stage4-visual-semantic.cjs",
     "test:stage5": "node scripts/prepare-runtime.cjs && node --require ./qa-v6/register-ts.cjs --test qa-v6/stage5-document-exports.cjs && node --require ./qa-v6/register-ts.cjs --test qa-v6/presentation-backup.test.cjs && node qa-v6/stage5-real-v6-export.cjs",
     "test:final": "npm run test:stage1 && npm run test:stage2 && npm run test:stage3 && npm run test:stage4 && npm run test:stage5 && npm run test:react && node --require ./qa-v6/register-ts.cjs --test qa-v6/final-equivalent-question.test.cjs && node --require ./qa-v6/register-ts.cjs --test qa-v6/final-semantic-classification.test.cjs",
-    "verify:source": "node scripts/prepare-runtime.cjs && node scripts/verify-distribution.cjs",
+    "verify:source": "node scripts/prepare-runtime.cjs && node scripts/build-v6-static-bank.cjs && node scripts/verify-distribution.cjs",
     "predev": "npm run verify:source",
     "prebuild": "npm run verify:source",
     "prestart": "npm run verify:source"

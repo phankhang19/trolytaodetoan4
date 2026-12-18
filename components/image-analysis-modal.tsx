@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useExam } from '@/lib/exam-context';
 import { useAuth } from '@/lib/auth-context';
-import { apiFetch } from '@/lib/api-url';
+import { apiFetch, isBackendConnectionError } from '@/lib/api-url';
 import {
   ExtractedImageProblem,
   GradingItem,
@@ -134,7 +134,9 @@ export function ImageAnalysisModal({ isOpen, onClose }: ImageAnalysisModalProps)
       const rawText = await res.text();
       if (!rawText || rawText.trim().startsWith('<')) {
         setAnalysisError(
-          'Máy chủ phản hồi quá thời gian chờ khi phân tích ảnh. Thầy/Cô vui lòng bấm Thử lại.'
+          res.status === 404
+            ? 'Tính năng phân tích ảnh bằng AI cần kết nối máy chủ AI bên ngoài. Hệ thống lập ma trận và sinh đề V6 trong trình duyệt vẫn hoạt động bình thường.'
+            : 'Máy chủ phản hồi quá thời gian chờ khi phân tích ảnh. Thầy/Cô vui lòng bấm Thử lại.'
         );
         return;
       }
@@ -169,9 +171,15 @@ export function ImageAnalysisModal({ isOpen, onClose }: ImageAnalysisModalProps)
       setEditableScore(item.suggestedScore || 1.0);
     } catch (e) {
       console.warn('Image analysis error:', e);
-      setAnalysisError(
-        'Đã xảy ra lỗi kết nối khi phân tích ảnh. Thầy/Cô vui lòng kiểm tra mạng và bấm Thử lại!'
-      );
+      if (isBackendConnectionError(e)) {
+        setAnalysisError(
+          'Tính năng phân tích ảnh bằng AI cần kết nối máy chủ AI bên ngoài (không khả dụng trên bản web tĩnh). Quy trình lập ma trận và tạo đề V6 vẫn hoạt động trực tiếp trên trình duyệt.'
+        );
+      } else {
+        setAnalysisError(
+          'Đã xảy ra lỗi kết nối khi phân tích ảnh. Thầy/Cô vui lòng kiểm tra mạng và bấm Thử lại!'
+        );
+      }
     } finally {
       setIsLoading(false);
     }

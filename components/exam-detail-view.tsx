@@ -4,11 +4,16 @@ import { DocumentFontNotice } from './document-font-notice';
 import { QuestionVisual } from './question-visual';
 import { questionReviewSignature, isQuestionTeacherReviewed, pendingTeacherQuestions } from '@/lib/question-review';
 import { examApprovalSignature, isExamCodeApproved } from '@/lib/exam-approval';
-import { apiFetch } from '@/lib/api-url';
+import { apiFetch, isBackendConnectionError, V6ApiError } from '@/lib/api-url';
 import { bankApiPath, bankFetch } from '@/lib/bank-api-path';
 import { newGuestId, recordGuestUsage } from '@/lib/guest-session';
 import { requestV6Plan, parseV6JsonResponse, isCurrentV6Exam } from '@/lib/v6-plan-client';
-import { V6_ENGINE_RELEASE } from '@/lib/v6-periodic-policy.mjs';
+import {
+  generateWithBrowserV6,
+  listRevisionOptionsWithBrowserV6,
+  previewQuestionRevisionWithBrowserV6,
+  reviseMatrixWithBrowserV6
+} from '@/lib/v6-browser-engine';
 import { summarizeExamCoverage } from '@/lib/exam-quality-summary';
 import { examDocumentHeader, gradingSections, gradingPolicyNote } from '@/lib/exam-document-presentation';
 
@@ -856,18 +861,21 @@ export function ExamDetailView() {
 
   // Re-evaluate audit & workflowStatus whenever questions or rubric change
   const loadQuestionRevisionOptions = async(slotId:string):Promise<RevisionOptions>=>{
-    const token=await getIdToken();
-    const res=await bankFetch(bankApiPath(user?.uid,'plan'),{method:'POST',headers:{'Content-Type':'application/json','X-V6-Engine-Release':V6_ENGINE_RELEASE,...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({mode:'revision_options',exam:activeExam,slotId})});
-    const data=await parseV6JsonResponse<RevisionOptions & {error?:string}>(res);
-    if(!Array.isArray(data.yccds))throw new Error(data.error||'Không đọc được danh sách thay câu phù hợp.');
-    return data;
+    const v6UserId = activeExam.userId || user?.uid || guestOwner || 'guest:default';
+    const data = await listRevisionOptionsWithBrowserV6({ exam: activeExam, userId: v6UserId, slotId });
+    if(!Array.isArray(data.yccds))throw new Error('Không đọc được danh sách thay câu phù hợp.');
+    return data as RevisionOptions;
   };
   const previewQuestionStructure = async(change:StructureChange):Promise<StructurePreview>=>{
-    const token=await getIdToken();
-    const res=await bankFetch(bankApiPath(user?.uid,'plan'),{method:'POST',headers:{'Content-Type':'application/json','X-V6-Engine-Release':V6_ENGINE_RELEASE,...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({mode:'preview_question_revision',exam:activeExam,change,historyExams:recentExamHistory([...allExams,activeExam]).map(compactExamHistory)})});
-    const data=await parseV6JsonResponse<StructurePreview & {error?:string}>(res);
-    if(!isCurrentV6Exam(data.exam))throw new Error(data.error||'Chưa kiểm định được phương án mới.');
-    return data;
+    const v6UserId = activeExam.userId || user?.uid || guestOwner || 'guest:default';
+    const data = await previewQuestionRevisionWithBrowserV6({
+      exam: activeExam,
+      userId: v6UserId,
+      change,
+      historyExams: recentExamHistory([...allExams, activeExam]).map(compactExamHistory)
+    });
+    if(!isCurrentV6Exam(data.exam))throw new Error('Chưa kiểm định được phương án mới.');
+    return data as unknown as StructurePreview;
   };
   const confirmQuestionStructure = async(preview:StructurePreview)=>{
     if(preview.exam.id!==activeExam.id||preview.baseUpdatedAt!==activeExam.updatedAt||preview.baseMatrixVersion!==activeExam.approvedMatrixVersion)throw new Error('Đề đã thay đổi sau khi lập phương án. Vui lòng tạo lại đề xuất.');
@@ -1448,8 +1456,9 @@ export function ExamDetailView() {
           'Thầy/Cô vui lòng kiểm tra đề bài, đáp án trong khung Trợ lý AI và bấm "Xác nhận thêm vào đề".'
       });
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error
+      const msg = isBackendConnectionError(err)
+        ? 'Tính năng nhờ AI viết thêm câu hỏi tự do cần máy chủ AI bên ngoài. Trên trang web tĩnh, Thầy/Cô có thể chèn câu thủ công hoặc dùng chức năng "Đổi dạng câu & ma trận" bằng ngân hàng V6 trên trình duyệt.'
+        : err instanceof Error
           ? err.message
           : 'Không thể kết nối AI để sinh câu hỏi mới lúc này.';
       setInsertQuestionError({
@@ -1674,7 +1683,15 @@ export function ExamDetailView() {
         })
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      if (!rawText || rawText.trim().startsWith('<')) {
+        throw new V6ApiError(
+          res.status === 404 || res.status === 405 ? 'API_ENDPOINT_NOT_FOUND' : 'INVALID_API_RESPONSE',
+          'Tính năng nhập câu hỏi từ tệp Excel qua AI cần máy chủ xử lý bên ngoài. Các chức năng lập ma trận, sinh đề V6 và xuất Word/PDF vẫn hoạt động đầy đủ trên trình duyệt.',
+          { status: res.status }
+        );
+      }
+      const data = JSON.parse(rawText);
       if (!res.ok || data.error) {
         throw new Error(data.error || 'Tệp Excel không chứa danh sách câu hỏi hợp lệ.');
       }
@@ -1885,7 +1902,11 @@ export function ExamDetailView() {
 
       const rawText = await res.text();
       if (!rawText || rawText.trim().startsWith('<')) {
-        throw new Error('Máy chủ AI không phản hồi dữ liệu hợp lệ. Vui lòng thử lại.');
+        throw new V6ApiError(
+          res.status === 404 || res.status === 405 ? 'API_ENDPOINT_NOT_FOUND' : 'INVALID_API_RESPONSE',
+          'Tính năng sửa câu hỏi theo câu lệnh AI tự do cần máy chủ AI bên ngoài. Trên trang web tĩnh, Thầy/Cô vẫn có thể sửa trực tiếp nội dung/đáp án hoặc đổi câu bằng ngân hàng V6 cục bộ.',
+          { status: res.status }
+        );
       }
 
       const parsed = JSON.parse(rawText);
@@ -2644,7 +2665,11 @@ export function ExamDetailView() {
       showToast({
         type: 'warning',
         title: 'Chưa thể kết nối dịch vụ Rà soát cùng AI lúc này',
-        description: err instanceof Error ? err.message : undefined
+        description: isBackendConnectionError(err)
+          ? 'Tính năng góp ý diễn đạt bằng AI cần máy chủ AI bên ngoài; bộ kiểm định toán học, tổng điểm và đối khớp đáp án V6 vẫn chạy trực tiếp trên trình duyệt.'
+          : err instanceof Error
+            ? err.message
+            : undefined
       });
     } finally {
       setIsAiReviewing(false);
@@ -2730,28 +2755,24 @@ export function ExamDetailView() {
         }
       ];
 
-      const token = await getIdToken();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers.Authorization = `Bearer ${token}`;
-
       const resolvedMatrixVer =
         activeExam.approvedMatrixVersion || baseConfig.approvedMatrixVersion || 1;
       const resolvedMatrixHash =
         activeExam.approvedMatrixHash ||
         baseConfig.approvedMatrixHash ||
         computeMatrixIntegrityHash(activeExam.matrix, baseConfig, resolvedMatrixVer);
-      const resolvedUid = user?.uid || activeExam.userId;
+      const resolvedUid = activeExam.userId || user?.uid || guestOwner || 'guest:default';
 
-      if (user?.uid && !activeExam.isSampleData && resolvedUid && activeExam.id) {
+      if (user?.uid && !activeExam.isSampleData && activeExam.id) {
         try {
           await saveApprovedMatrixToFirestore({
             examId: activeExam.id,
-            userId: resolvedUid,
+            userId: user.uid,
             approvedMatrix: activeExam.matrix,
             approvedMatrixVersion: resolvedMatrixVer,
             approvedMatrixHash: resolvedMatrixHash,
             approvedAt: new Date().toISOString(),
-            approvedByUid: resolvedUid
+            approvedByUid: user.uid
           });
         } catch (syncErr) {
           console.warn('[exam-detail] Firestore matrix sync deferred for variant generation:', syncErr);
@@ -2761,6 +2782,14 @@ export function ExamDetailView() {
       const codeLabels = ['102', '103', '104'];
       let usageHistory=activeExam.v6UsageHistory;
       let variantError='';
+      const approvedCodeConfig = {
+        ...baseConfig,
+        matrixApproved: true,
+        approvedMatrixVersion: resolvedMatrixVer,
+        approvedMatrixHash: resolvedMatrixHash
+      };
+      const canonicalSlots = expandMatrixToSlots(activeExam.matrix, approvedCodeConfig);
+      const historyExamsPayload = recentExamHistory([...allExams, activeExam]).map(compactExamHistory);
 
       for (let i = 0; i < Math.min(3, countToBuild - 1); i++) {
         const codeStr = codeLabels[i];
@@ -2768,67 +2797,49 @@ export function ExamDetailView() {
 
         let codeQuestions: QuestionItem[] | null = null;
         let codeGrading: GradingItem[] | null = null;
-        let isVariantSample = Boolean(activeExam.isSampleData);
+        const isVariantSample = Boolean(activeExam.isSampleData);
 
-        try {
-          const res = await bankFetch(bankApiPath(user?.uid, 'generate'), {
-            method: 'POST',
-            headers:{...headers,'X-V6-Engine-Release':V6_ENGINE_RELEASE},
-            body: JSON.stringify({
-              config: {
-                ...baseConfig,
-                matrixApproved: true,
-                approvedMatrixVersion: resolvedMatrixVer,
-                approvedMatrixHash: resolvedMatrixHash
-              },
-              approvedMatrix: activeExam.matrix,
-              approvedMatrixVersion: resolvedMatrixVer,
-              approvedMatrixHash: resolvedMatrixHash,
-              examId: activeExam.id,
+        if (!activeExam.isSampleData) {
+          try {
+            const generated = await generateWithBrowserV6({
+              config: approvedCodeConfig,
+              matrix: activeExam.matrix,
+              slots: canonicalSlots,
               userId: resolvedUid,
-              generateCode102Only: true,
-              code101Questions: accumulatedQuestions,
-              historyExams:recentExamHistory([...allExams, activeExam]).map(compactExamHistory),
-              excludeFingerprints: accumulatedFingerprints,
-              personalQuestionBank: combinedPersonalBank,
-              generationSeed: `ai-code-${codeStr}-${Date.now()}`,
-              useSampleData: Boolean(activeExam.isSampleData)
-            })
-          });
-
-          const data = await parseV6JsonResponse<{
-            exam?: MathExam;
-            code102Questions?: QuestionItem[];
-            code102GradingGuide?: GradingItem[];
-            isSampleData?: boolean;
-            error?: string;
-          }>(res);
-          if(!activeExam.isSampleData && !isCurrentV6Exam(data.exam)) throw new Error('Máy chủ chưa chạy đúng phiên bản V6.');
-          const rawQuestions = Array.isArray(data.code102Questions)
-            ? data.code102Questions
-            : Array.isArray(data.exam?.questions)
-            ? data.exam.questions
-            : [];
-          const rawGrading = Array.isArray(data.code102GradingGuide)
-            ? data.code102GradingGuide
-            : Array.isArray(data.exam?.gradingGuide)
-            ? data.exam.gradingGuide
-            : [];
-          if (rawQuestions.length > 0) {
-            codeQuestions = rawQuestions.map((q: QuestionItem, idx: number) => ({
-              ...q,
-              id: `${q.id}-${codeStr}`,
-              order: idx + 1
-            }));
-            codeGrading = rawGrading.map((g: GradingItem, idx: number) => ({
-              ...g,
-              questionId: codeQuestions![idx]?.id || `${g.questionId}-${codeStr}`,
-              questionOrder: idx + 1
-            }));
-            isVariantSample = Boolean(data.isSampleData ?? data.exam?.isSampleData);
-            usageHistory=mergeV6UsageHistory(usageHistory,data.exam?.v6UsageHistory);
+              examId: activeExam.id,
+              seed: `ai-code-${codeStr}-${Date.now()}`,
+              hash: resolvedMatrixHash,
+              version: resolvedMatrixVer,
+              codeCount: 1,
+              history: [],
+              historyExams: historyExamsPayload,
+              excludedFingerprints: accumulatedFingerprints,
+              existingCodeQuestions: accumulatedQuestions,
+              isGuest: Boolean(activeExam.isGuestTrial || !user?.uid)
+            });
+            if (!isCurrentV6Exam(generated.exam)) throw new Error('Bộ máy V6 chưa tạo đúng chuẩn phiên bản.');
+            const rawQuestions = Array.isArray(generated.exam?.questions) ? generated.exam.questions : [];
+            const rawGrading = Array.isArray(generated.exam?.gradingGuide) ? generated.exam.gradingGuide : [];
+            if (rawQuestions.length > 0) {
+              codeQuestions = rawQuestions.map((q: QuestionItem, idx: number) => ({
+                ...q,
+                id: `${q.id}-${codeStr}`,
+                order: idx + 1
+              }));
+              codeGrading = rawGrading.map((g: GradingItem, idx: number) => ({
+                ...g,
+                questionId: codeQuestions![idx]?.id || `${g.questionId}-${codeStr}`,
+                questionOrder: idx + 1
+              }));
+              usageHistory = mergeV6UsageHistory(usageHistory, generated.exam?.v6UsageHistory);
+              if (guestOwner && generated.exam?.v6UsageHistory) {
+                recordGuestUsage(guestOwner, [{ id: newGuestId(), updatedAt: new Date().toISOString(), v6UsageHistory: generated.exam.v6UsageHistory }]);
+              }
+            }
+          } catch (aiErr) {
+            variantError = aiErr instanceof Error ? aiErr.message : 'Chưa sinh được mã đề tương đương trên trình duyệt.';
           }
-        } catch (aiErr) { variantError=aiErr instanceof Error?aiErr.message:'Không kết nối được ngân hàng.'; }
+        }
 
         if ((!codeQuestions || !codeGrading) && !activeExam.isSampleData) {
           showToast({type:'warning',title:`Chưa tạo được mã ${codeStr}`,description:variantError||'Không tự thay bằng đề cũ hoặc đề ngoài ngân hàng đã kiểm định.'});
@@ -2908,15 +2919,20 @@ export function ExamDetailView() {
     try {
       let targetMatrix = activeExam.matrix;
       let plannedConfig: typeof activeExam.config | undefined;
+      const resolvedUid = activeExam.userId || user?.uid || guestOwner || 'guest:default';
       if (selectedVariationMode === 'propose_new_matrix' && activeExam.config) {
         if (activeExam.isSampleData) {
           const proposals=generateAlternativeMatrixProposals(activeExam.config,activeExam.matrix);
           if(proposals.length>1)targetMatrix=proposals[1].matrix;
         } else {
-          const token=await getIdToken();
-          const planned=await requestV6Plan(activeExam.config,token,{historyExams:recentExamHistory([...allExams, activeExam]).map(compactExamHistory)});
-          targetMatrix=planned.matrix;
-          plannedConfig=planned.config;
+          const token = await getIdToken();
+          const planned = await requestV6Plan(activeExam.config, token, {
+            mode: 'browser',
+            ownerId: resolvedUid,
+            historyExams: recentExamHistory([...allExams, activeExam]).map(compactExamHistory)
+          });
+          targetMatrix = planned.matrix;
+          plannedConfig = planned.config;
         }
       }
 
@@ -2936,52 +2952,55 @@ export function ExamDetailView() {
         computeQuestionFingerprint(q.content)
       );
 
-      const resolvedUid = user?.uid || activeExam.userId;
-      if (user?.uid && !activeExam.isSampleData && resolvedUid && activeExam.id) {
+      if (user?.uid && !activeExam.isSampleData && activeExam.id) {
         try {
           await saveApprovedMatrixToFirestore({
             examId: activeExam.id,
-            userId: resolvedUid,
+            userId: user.uid,
             approvedMatrix: targetMatrix,
             approvedMatrixVersion: nextVer,
             approvedMatrixHash: approvedHash,
             approvedAt: new Date().toISOString(),
-            approvedByUid: resolvedUid
+            approvedByUid: user.uid
           });
         } catch (syncErr) {
           console.warn('[exam-detail] Firestore matrix sync deferred for variation:', syncErr);
         }
       }
 
-      const token = await getIdToken();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers.Authorization = `Bearer ${token}`;
-
-      const res = await bankFetch(bankApiPath(user?.uid, 'generate'), {
-        method: 'POST',
-        headers:{...headers,'X-V6-Engine-Release':V6_ENGINE_RELEASE},
-        body: JSON.stringify({
-          config: {
-            ...variationConfig,
-            matrixApproved: true,
-            approvedMatrixVersion: nextVer,
-            approvedMatrixHash: approvedHash
-          },
-          approvedMatrix: targetMatrix,
-          approvedMatrixVersion: nextVer,
-          approvedMatrixHash: approvedHash,
-          examId: activeExam.id,
-          userId: resolvedUid,
+      let examPayload: MathExam | null = null;
+      if (activeExam.isSampleData) {
+        examPayload = buildConfiguredFallbackExam(resolvedUid, variationConfig, targetMatrix, {
           generationSeed: `var-${nextVer}-${selectedVariationMode}-${excludeFps.length}`,
-          excludeFingerprints: excludeFps,
-          historyExams:recentExamHistory([...allExams, activeExam]).map(compactExamHistory),
-          variationMode: selectedVariationMode,
-          useSampleData: Boolean(activeExam.isSampleData)
-        })
-      });
-
-      const parsed = await parseV6JsonResponse<{exam?: MathExam} & Partial<MathExam>>(res);
-      const examPayload = (parsed?.exam || parsed) as MathExam;
+          isSampleData: true,
+          excludeFingerprints: excludeFps
+        });
+      } else {
+        const variationApprovedCfg = {
+          ...variationConfig,
+          matrixApproved: true,
+          approvedMatrixVersion: nextVer,
+          approvedMatrixHash: approvedHash
+        };
+        const generated = await generateWithBrowserV6({
+          config: variationApprovedCfg,
+          matrix: targetMatrix,
+          slots: expandMatrixToSlots(targetMatrix, variationApprovedCfg),
+          userId: resolvedUid,
+          examId: activeExam.id,
+          seed: `var-${nextVer}-${selectedVariationMode}-${excludeFps.length}`,
+          hash: approvedHash,
+          version: nextVer,
+          history: [],
+          historyExams: recentExamHistory([...allExams, activeExam]).map(compactExamHistory),
+          excludedFingerprints: excludeFps,
+          isGuest: Boolean(activeExam.isGuestTrial || !user?.uid)
+        });
+        examPayload = generated.exam;
+        if (guestOwner && examPayload?.v6UsageHistory) {
+          recordGuestUsage(guestOwner, [{ id: newGuestId(), updatedAt: new Date().toISOString(), v6UsageHistory: examPayload.v6UsageHistory }]);
+        }
+      }
       if ((activeExam.isSampleData || isCurrentV6Exam(examPayload)) && examPayload && Array.isArray(examPayload.questions) && examPayload.questions.length > 0) {
         await applyUpdatedQuestionsAndGrading(
           examPayload.questions,
@@ -4412,23 +4431,29 @@ export function ExamDetailView() {
                       if (activeExam.generationSource === 'v6_bank') {
                         setIsSavingDoc(true);
                         try {
-                          const token = await getIdToken();
-                          const res = await bankFetch(bankApiPath(user?.uid, 'plan'), {method:'POST',headers:{'Content-Type':'application/json','X-V6-Engine-Release':V6_ENGINE_RELEASE,...(token?{Authorization:`Bearer ${token}`}:{})},body:JSON.stringify({mode:'revise_matrix',exam:activeExam,matrix:approvedRows,historyExams:recentExamHistory([...allExams, activeExam]).map(compactExamHistory)})});
-                          const data = await parseV6JsonResponse<{exam?: MathExam; retainedOrders?: number[]}>(res);
+                          const v6UserId = activeExam.userId || user?.uid || guestOwner || 'guest:default';
+                          const data = await reviseMatrixWithBrowserV6({
+                            exam: activeExam,
+                            matrix: approvedRows,
+                            userId: v6UserId,
+                            historyExams: recentExamHistory([...allExams, activeExam]).map(compactExamHistory)
+                          });
                           if (!isCurrentV6Exam(data.exam)) throw new Error('Chưa tìm được tổ hợp thay thế đúng phiên bản V6.');
                           const revised: MathExam = data.exam;
+                          if (guestOwner && revised.v6UsageHistory) {
+                            recordGuestUsage(guestOwner, [{ id: newGuestId(), updatedAt: new Date().toISOString(), v6UsageHistory: revised.v6UsageHistory }]);
+                          }
                           await applyUpdatedQuestionsAndGrading(revised.questions,revised.gradingGuide,`Điều chỉnh ma trận v${revised.approvedMatrixVersion}`,revised.matrix,false,revised.v6UsageHistory,revised);
-                          const resolvedUid = user?.uid || activeExam.userId;
-                          if (user?.uid && !activeExam.isSampleData && resolvedUid && activeExam.id && revised.approvedMatrixHash && revised.approvedMatrixVersion) {
+                          if (user?.uid && !activeExam.isSampleData && activeExam.id && revised.approvedMatrixHash && revised.approvedMatrixVersion) {
                             try {
                               await saveApprovedMatrixToFirestore({
                                 examId: activeExam.id,
-                                userId: resolvedUid,
+                                userId: user.uid,
                                 approvedMatrix: revised.matrix,
                                 approvedMatrixVersion: revised.approvedMatrixVersion,
                                 approvedMatrixHash: revised.approvedMatrixHash,
                                 approvedAt: new Date().toISOString(),
-                                approvedByUid: resolvedUid
+                                approvedByUid: user.uid
                               });
                             } catch (syncErr) {
                               console.warn('[exam-detail] Revised matrix archive sync failed:', syncErr);

@@ -8,6 +8,7 @@ import {
 } from './api-url';
 import { bankApiPath, bankFetch } from './bank-api-path';
 import { V6_ENGINE_RELEASE } from './v6-periodic-policy.mjs';
+import { planWithBrowserV6 } from './v6-browser-engine';
 
 export { V6ApiError as V6PlanError, isAbortError };
 export type { V6ApiErrorCode as V6PlanErrorCode };
@@ -33,6 +34,8 @@ export interface RequestV6PlanOptions {
   onStatusMessage?: (message: string) => void;
   retryOnNotReady?: boolean;
   checkHealthBeforePlan?: boolean;
+  ownerId?: string | null;
+  mode?: 'browser' | 'remote';
 }
 
 const KNOWN_ERROR_CODES = new Set<V6ApiErrorCode>([
@@ -295,8 +298,8 @@ export async function parseV6PlanResponse(response: Response): Promise<V6PlanRes
   return parsed as unknown as V6PlanResult;
 }
 
-/** Only a successful, version-matched V6 reservation with non-empty matrix may be presented as a checked plan. */
-export async function requestV6Plan(
+/** Executes V6 matrix preflight against a remote HTTP V6 API endpoint. */
+export async function requestRemoteV6Plan(
   config: ExamConfig,
   token: string | null | undefined,
   options: RequestV6PlanOptions = {}
@@ -365,6 +368,37 @@ export async function requestV6Plan(
     }
     throw error;
   }
+}
+
+/**
+ * Runs V6 matrix planning & specification verification.
+ * Uses the in-browser Worker V6 engine in all browser environments (including static hosting)
+ * unless explicitly directed to a remote server in `remote` mode.
+ */
+export async function requestV6Plan(
+  config: ExamConfig,
+  token: string | null | undefined,
+  options: RequestV6PlanOptions = {}
+): Promise<V6PlanResult> {
+  if (options.signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+  const useBrowserEngine =
+    options.mode === 'browser' ||
+    (options.mode !== 'remote' && typeof window !== 'undefined' && !options.apiBaseUrl);
+
+  if (useBrowserEngine) {
+    return planWithBrowserV6(config, {
+      ownerId: options.ownerId || token || 'guest:default',
+      matrix: options.matrix,
+      historyExams: options.historyExams,
+      repairDraft: options.repairDraft,
+      signal: options.signal,
+      onStatusMessage: options.onStatusMessage
+    });
+  }
+
+  return requestRemoteV6Plan(config, token, options);
 }
 
 export async function parseV6JsonResponse<T = Record<string, unknown>>(response: Response): Promise<T> {

@@ -18,7 +18,7 @@ import {
 } from './math-format';
 import { sanitizeExamDisplayFields } from './text-sanitizer';
 import { isExamCodeApproved } from './exam-approval';
-import { apiFetch } from './api-url';
+import { apiFetch, getSavedBackendBaseUrl, isStaticHostingHostname } from './api-url';
 import { normalizeDocumentFont, documentFontSize, BE_VIETNAM_FILES, TIMES_PDF_FILES, ROBOTO_PDF_FILES, getFontFileRoot, fontCssFamily } from './presentation-preferences';
 import { examDocumentHeader, gradingSections, gradingPolicyNote, matrixDisplayRows, matrixDisplayHeaders, specificationDisplayRows } from './exam-document-presentation';
 
@@ -575,29 +575,33 @@ export async function rasterizeQuestionVisualToPng(
     explicitWidth = normalized.width;
     explicitHeight = normalized.height;
 
-    // Ưu tiên gọi bộ chuyển đổi chuẩn sharp trên server (/api/export/svg-to-png) để giữ nguyên nhãn, đường cong và tỉ lệ
-    try {
-      const { auth } = await import('./firebase');
-      const token = await auth.currentUser?.getIdToken() || (await import('./guest-session')).getGuestToken();
-      const apiRes = await apiFetch('/api/export/svg-to-png', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          svgMarkup: normalized.normalizedSvg,
-          questionOrder: questionOrder || 0
-        })
-      });
-      if (apiRes.ok) {
-        const apiData = (await apiRes.json()) as { pngBase64?: string };
-        if (apiData.pngBase64) {
-          const decoded = dataUrlToUint8Array(`data:image/png;base64,${apiData.pngBase64}`);
-          if (hasValidPngSignature(decoded)) {
-            return decoded;
+    const skipRemoteRaster =
+      isStaticHostingHostname(window.location?.hostname) && !getSavedBackendBaseUrl();
+    if (!skipRemoteRaster) {
+      // Ưu tiên gọi bộ chuyển đổi chuẩn sharp trên server (/api/export/svg-to-png) khi có máy chủ
+      try {
+        const { auth } = await import('./firebase');
+        const token = await auth.currentUser?.getIdToken() || (await import('./guest-session')).getGuestToken();
+        const apiRes = await apiFetch('/api/export/svg-to-png', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            svgMarkup: normalized.normalizedSvg,
+            questionOrder: questionOrder || 0
+          })
+        });
+        if (apiRes.ok) {
+          const apiData = (await apiRes.json()) as { pngBase64?: string };
+          if (apiData.pngBase64) {
+            const decoded = dataUrlToUint8Array(`data:image/png;base64,${apiData.pngBase64}`);
+            if (hasValidPngSignature(decoded)) {
+              return decoded;
+            }
           }
         }
+      } catch {
+        // Nếu mất kết nối tạm thời tới route server, tiếp tục dùng trình kết xuất SVG chuẩn của trình duyệt bên dưới
       }
-    } catch {
-      // Nếu mất kết nối tạm thời tới route server, tiếp tục dùng trình kết xuất SVG chuẩn của trình duyệt bên dưới
     }
 
     try {

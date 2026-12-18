@@ -1,18 +1,17 @@
 'use client';
-import {
-  checkBackendReadiness,
-  clearSavedBackendBaseUrl,
-  getSavedBackendBaseUrl,
-  isBackendConnectionError,
-  saveBackendBaseUrl
-} from '@/lib/api-url';
+import { isBackendConnectionError } from '@/lib/api-url';
 import { bankApiPath, bankFetch } from '@/lib/bank-api-path';
 import { requestV6Plan, parseV6JsonResponse } from '@/lib/v6-plan-client';
+import {
+  getBrowserV6State,
+  subscribeBrowserV6State,
+  warmupBrowserV6
+} from '@/lib/v6-browser-engine';
 import { periodicStructureIssues, policyContext, V6_ENGINE_RELEASE } from '@/lib/v6-periodic-policy.mjs';
 import { useExam } from '@/lib/exam-context';
 import { recentExamHistory, compactExamHistory } from '@/lib/v6-history';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ExamConfig,
   MatrixAiProposal,
@@ -31,7 +30,6 @@ import {
   deriveMatrixRowsFromSpecificationSlots,
   expandMatrixToSlots,
   generateAlternativeMatrixProposals,
-  generateInitialMatrixDraft,
   getInScopeLessons,
   getOfficialYccdForLessonIds,
   getVerifiedYccdListForLessonIds,
@@ -113,7 +111,8 @@ export function InteractiveMatrixCard({
   onMatrixChange,
   onRequestAiAdjustment
 }: InteractiveMatrixCardProps) {
-  const { getIdToken, user } = useAuth();
+  const { getIdToken, user, guestOwner } = useAuth();
+  const effectiveOwnerId = user?.uid || guestOwner || 'guest:default';
   const { allExams, activeExam } = useExam();
   const historyExams = () => recentExamHistory([...allExams,...(activeExam?[activeExam]:[])]).map(compactExamHistory);
   const [rows, setRows] = useState<MatrixRow[]>(initialMatrix);
@@ -143,10 +142,14 @@ export function InteractiveMatrixCard({
   const [isPlanning, setIsPlanning] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
   const [alternativeProposals, setAlternativeProposals] = useState<ReturnType<typeof generateAlternativeMatrixProposals>>([]);
-  const [backendUrlInput, setBackendUrlInput] = useState<string>(() => getSavedBackendBaseUrl());
-  const [isConnectingBackend, setIsConnectingBackend] = useState(false);
-  const [backendConnectError, setBackendConnectError] = useState<string | null>(null);
+  const [browserV6State, setBrowserV6State] = useState(() => getBrowserV6State());
+  const [isReverifyingLocal, setIsReverifyingLocal] = useState(false);
+  const [localVerifyError, setLocalVerifyError] = useState<string | null>(null);
   const isReadOnly = isOldVersion || isGeneratingExam;
+
+  useEffect(() => {
+    return subscribeBrowserV6State(setBrowserV6State);
+  }, []);
 
   if (initialMatrix !== prevInitialMatrix) {
     setPrevInitialMatrix(initialMatrix);
@@ -480,39 +483,39 @@ export function InteractiveMatrixCard({
     if (isReadOnly || isPlanning) return;
     setIsPlanning(true); setPlanError(null); setShowHeaderOverflow(false);
     try {
-      const plan = await requestV6Plan(config,await getIdToken(),{historyExams:historyExams()});
+      const plan = await requestV6Plan(config, await getIdToken(), {
+        ownerId: effectiveOwnerId,
+        mode: 'browser',
+        historyExams: historyExams()
+      });
       if (!Array.isArray(plan.matrix) || plan.matrix.length === 0) {
-        throw new Error('Máy chủ V6 chưa trả về bảng ma trận hợp lệ.');
+        throw new Error('Ngân hàng V6 chưa trả về bảng ma trận hợp lệ.');
       }
       setAiProposal(null); setScoreBalancePreview(null); setLockedRowIds([]);
       onVerificationStatusChange?.('v6_verified');
       commitRowsUpdate(plan.matrix);
-    } catch(error) {
-      if (isBackendConnectionError(error)) {
-        const localRows = generateInitialMatrixDraft(config, { variationSeed: Date.now() });
-        setAiProposal(null); setScoreBalancePreview(null); setLockedRowIds([]);
-        commitRowsUpdate(localRows);
-        onVerificationStatusChange?.('local_unverified_v6', error.message);
-        setPlanError(`Chưa kết nối được máy chủ V6 (${error.message}). Đã khôi phục bản nháp cục bộ theo CT GDPT 2018 — Cần giáo viên xác nhận.`);
-      } else {
-        setPlanError(error instanceof Error?error.message:'Chưa lập được ma trận V6. Ma trận hiện tại được giữ nguyên.');
-      }
+    } catch (error) {
+      setPlanError(
+        error instanceof Error
+          ? error.message
+          : 'Chưa lập được ma trận V6 trên trình duyệt. Ma trận hiện tại được giữ nguyên.'
+      );
     }
     finally { setIsPlanning(false); }
   };
 
-  const handleConnectBackendAndVerify = async () => {
-    if (isConnectingBackend || isReadOnly) return;
-    setBackendConnectError(null);
-    setIsConnectingBackend(true);
+  const handleReverifyBrowserV6 = async () => {
+    if (isReverifyingLocal || isReadOnly) return;
+    setLocalVerifyError(null);
+    setIsReverifyingLocal(true);
     try {
-      const normalized = saveBackendBaseUrl(backendUrlInput);
-      setBackendUrlInput(normalized);
-      await checkBackendReadiness({ apiBaseUrl: normalized, force: true });
+      await warmupBrowserV6({ forceReload: true });
       if (onReverifyWithV6) {
         await onReverifyWithV6(rows);
       } else {
         const plan = await requestV6Plan(config, await getIdToken(), {
+          ownerId: effectiveOwnerId,
+          mode: 'browser',
           matrix: rows,
           repairDraft: true,
           historyExams: historyExams()
@@ -524,11 +527,11 @@ export function InteractiveMatrixCard({
       }
       setPlanError(null);
     } catch (error) {
-      setBackendConnectError(
-        error instanceof Error ? error.message : 'Không kết nối được với máy chủ tạo đề V6.'
+      setLocalVerifyError(
+        error instanceof Error ? error.message : 'Chưa thể kiểm định lại ma trận với ngân hàng V6 cục bộ.'
       );
     } finally {
-      setIsConnectingBackend(false);
+      setIsReverifyingLocal(false);
     }
   };
 
@@ -543,49 +546,33 @@ export function InteractiveMatrixCard({
       const signature = (matrix: MatrixRow[]) => JSON.stringify(expandMatrixToSlots(matrix,config).map(s=>[s.type,s.level,s.score,s.lessonIds,s.officialYccdId,s.assessmentSkill,s.assessmentContent]));
       const seen = new Set([signature(rows)]);
       let lastErrorMessage = '';
-      let sawConnectionError = false;
       for(let i=0;i<3;i++){
         try {
           // If teacher locked rows, validate the exact proposed rows; otherwise let V6 plan afresh.
           const candidate = candidates[i];
           if(lockedRowIds.length && !candidate) continue;
-          const plan = await requestV6Plan(config,token,{matrix:candidate?.matrix,historyExams:historyExams()});
+          const plan = await requestV6Plan(config, token, {
+            ownerId: effectiveOwnerId,
+            mode: 'browser',
+            matrix: candidate?.matrix,
+            historyExams: historyExams()
+          });
           if (!Array.isArray(plan.matrix) || plan.matrix.length === 0) continue;
           const nextMatrix = candidate?.matrix || plan.matrix;
           const key = signature(nextMatrix);
           if(seen.has(key)) continue;
           seen.add(key);
-          checked.push({id:`v6-option-${i}`,label:`Phương án ${checked.length+1}`,description:'Đã kiểm tra khả năng đáp ứng của ngân hàng V6 theo cấu hình.',matrix:nextMatrix});
+          checked.push({id:`v6-option-${i}`,label:`Phương án ${checked.length+1}`,description:'Đã kiểm tra khả năng đáp ứng của ngân hàng V6 trong trình duyệt.',matrix:nextMatrix});
         } catch(error) {
-          if (isBackendConnectionError(error)) {
-            sawConnectionError = true;
-          }
           lastErrorMessage = error instanceof Error ? error.message : 'Một phương án chưa đáp ứng.';
           setPlanError(lastErrorMessage);
-          if (sawConnectionError) break;
         }
       }
-      if (!checked.length && sawConnectionError) {
-        const localAlternatives = generateAlternativeMatrixProposals(config, rows, lockedRowIds).map(
-          (item, index) => ({
-            ...item,
-            label: `Phương án nháp ${index + 1}`,
-            description: 'Bản nháp cục bộ theo CT GDPT 2018 · Chưa kiểm tra ngân hàng V6 trên máy chủ.'
-          })
-        );
-        setAlternativeProposals(localAlternatives);
-        setPlanError(
-          localAlternatives.length > 0
-            ? `Chưa kết nối máy chủ V6 (${lastErrorMessage}). Đang hiển thị phương án nháp cục bộ — Cần giáo viên xác nhận.`
-            : lastErrorMessage
-        );
+      setAlternativeProposals(checked);
+      if(!checked.length) {
+        setPlanError(lastErrorMessage || 'Chưa tìm được phương án khác phù hợp với cấu hình và các vị trí đã khóa. Ma trận hiện tại được giữ nguyên.');
       } else {
-        setAlternativeProposals(checked);
-        if(!checked.length) {
-          setPlanError(lastErrorMessage || 'Chưa tìm được phương án khác phù hợp với cấu hình và các vị trí đã khóa. Ma trận hiện tại được giữ nguyên.');
-        } else {
-          setPlanError(null);
-        }
+        setPlanError(null);
       }
     } catch(error) { setPlanError(error instanceof Error?error.message:'Chưa lập được phương án V6.'); }
     finally { setIsPlanning(false); }
@@ -661,12 +648,23 @@ export function InteractiveMatrixCard({
       } else if (data.proposal) {
         const proposal = data.proposal as MatrixAiProposal;
         if(!proposal.clarificationNeeded && proposal.validation?.isValid){
-          await requestV6Plan(config,token,{matrix:proposal.proposedMatrix,historyExams:historyExams()});
+          await requestV6Plan(config, token, {
+            ownerId: effectiveOwnerId,
+            mode: 'browser',
+            matrix: proposal.proposedMatrix,
+            historyExams: historyExams()
+          });
         }
         setAiProposal(proposal);
       }
     } catch(error) {
-      setAiError(error instanceof Error?error.message:'Lỗi kết nối khi gửi yêu cầu điều chỉnh ma trận.');
+      if (isBackendConnectionError(error)) {
+        setAiError(
+          'Tính năng trợ lý AI viết lại ma trận cần máy chủ AI bên ngoài. Trên bản web tĩnh, Thầy/Cô có thể chỉnh sửa trực tiếp từng dòng/câu trong bảng, cân bằng 10 điểm hoặc xem Phương án khác bằng bộ máy V6 trong trình duyệt.'
+        );
+      } else {
+        setAiError(error instanceof Error?error.message:'Lỗi kết nối khi gửi yêu cầu điều chỉnh ma trận.');
+      }
     } finally {
       setIsAiAdjusting(false);
     }
@@ -683,9 +681,9 @@ export function InteractiveMatrixCard({
   const validityStatusMessage = useMemo(() => {
     if (isValid) {
       if (verificationStatus === 'local_unverified_v6') {
-        return 'Cấu trúc ma trận hợp lệ theo CT GDPT 2018 · Chưa kiểm tra ngân hàng V6 trên máy chủ (cần giáo viên xác nhận)';
+        return 'Cấu trúc ma trận hợp lệ theo CT GDPT 2018 · Chưa kiểm định với ngân hàng V6 trong trình duyệt';
       }
-      return 'Ma trận hợp lệ về cấu trúc · Sẽ kiểm tra ngân hàng V6 khi xác nhận';
+      return 'Ma trận hợp lệ về cấu trúc · Kiểm định trực tiếp với ngân hàng V6 trong trình duyệt';
     }
     if (Math.abs(summary.totalScore - (config.totalPoints || 10)) > 0.01) {
       return `Tổng điểm đang là ${summary.totalScore.toFixed(1).replace('.', ',')}đ (cần đủ ${(config.totalPoints || 10).toFixed(1).replace('.', ',')}đ)`;
@@ -857,64 +855,51 @@ export function InteractiveMatrixCard({
           )}
         </div>
 
-        <div className="px-5 pt-1 text-[10px] text-slate-500">Bộ lập đề: {V6_ENGINE_RELEASE}</div>
-        {isPlanning && <div role="status" className="px-5 py-2 text-xs text-indigo-700 bg-indigo-50">Đang kiểm tra ngân hàng V6...</div>}
+        <div className="px-5 pt-1 text-[10px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
+          <span>Bộ lập đề: {V6_ENGINE_RELEASE}</span>
+          {browserV6State.status === 'ready' && (
+            <span className="text-emerald-700 font-medium">
+              V6 trong trình duyệt sẵn sàng ({browserV6State.questionCount?.toLocaleString('vi-VN') || '41.868'} câu hỏi)
+            </span>
+          )}
+          {browserV6State.status === 'loading' && (
+            <span className="text-indigo-600 font-medium">{browserV6State.message || 'Đang nạp ngân hàng V6…'}</span>
+          )}
+        </div>
+        {isPlanning && <div role="status" className="px-5 py-2 text-xs text-indigo-700 bg-indigo-50">Đang kiểm tra ngân hàng V6 trong trình duyệt...</div>}
         {planError && <div role="alert" className="px-5 py-2 text-xs text-amber-900 bg-amber-50">{planError}</div>}
-        {!isOldVersion && verificationStatus === 'local_unverified_v6' && (
+        {!isOldVersion && (verificationStatus === 'local_unverified_v6' || browserV6State.status === 'error') && (
           <div className="mx-5 my-2.5 p-3.5 rounded-xl border border-amber-200 bg-amber-50/75 space-y-2.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-bold text-amber-900">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Chưa kiểm tra với ngân hàng V6 trên máy chủ · Cần giáo viên xác nhận</span>
+                <span>
+                  {browserV6State.status === 'error'
+                    ? 'Chưa nạp xong bộ máy ngân hàng V6 trên trình duyệt'
+                    : 'Ma trận chưa hoàn tất kiểm định V6'}
+                </span>
               </div>
-              {getSavedBackendBaseUrl() && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearSavedBackendBaseUrl();
-                    setBackendUrlInput('');
-                    setBackendConnectError(null);
-                  }}
-                  className="text-[11px] font-semibold text-amber-800 hover:underline"
-                >
-                  Xóa URL máy chủ đã lưu
-                </button>
-              )}
-            </div>
-            {verificationNote && (
-              <p className="text-[11px] text-amber-800 leading-relaxed">{verificationNote}</p>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="url"
-                value={backendUrlInput}
-                onChange={(e) => setBackendUrlInput(e.target.value)}
-                placeholder="Nhập URL HTTPS máy chủ V6 (VD: https://trolytaodetoan4-v6-api.onrender.com)"
-                disabled={isConnectingBackend || isReadOnly}
-                className="flex-1 min-w-[220px] h-8 px-3 rounded-lg border border-amber-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/40"
-              />
               <button
                 type="button"
-                onClick={handleConnectBackendAndVerify}
-                disabled={isConnectingBackend || isReadOnly || !backendUrlInput.trim()}
+                onClick={handleReverifyBrowserV6}
+                disabled={isReverifyingLocal || isReadOnly}
                 className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:bg-amber-300 text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
               >
-                {isConnectingBackend ? (
+                {isReverifyingLocal ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Đang kiểm tra…</span>
+                    <span>Đang nạp & kiểm định…</span>
                   </>
                 ) : (
-                  <span>Kết nối & kiểm định V6</span>
+                  <span>Nạp lại & kiểm định V6 cục bộ</span>
                 )}
               </button>
             </div>
-            {backendConnectError && (
-              <p className="text-[11px] font-medium text-rose-700">{backendConnectError}</p>
+            {(verificationNote || browserV6State.errorMessage) && (
+              <p className="text-[11px] text-amber-800 leading-relaxed">
+                {localVerifyError || verificationNote || browserV6State.errorMessage}
+              </p>
             )}
-            <p className="text-[11px] text-slate-600">
-              Lưu ý: Không điền URL trang GitHub Pages (<code>*.github.io</code>) vì GitHub Pages chỉ lưu giao diện tĩnh. Thầy/Cô vẫn có thể chỉnh sửa và bấm <strong>Xác nhận ma trận</strong> để lập đề nháp cục bộ theo CT GDPT 2018.
-            </p>
           </div>
         )}
         {/* Validity Status Banner */}

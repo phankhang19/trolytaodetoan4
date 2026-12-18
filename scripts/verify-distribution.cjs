@@ -9,6 +9,8 @@ const required=[
   'components/login-modal.tsx','lib/guest-session.ts','lib/guest-bank-server.ts',
   'lib/auth-context.tsx','lib/v6-bank-server.ts','lib/exam-rules.ts',
   'lib/api-url.ts','lib/v6-plan-client.ts','lib/bank-api-path.ts',
+  'lib/v6-core-operations.ts','lib/v6-static-loader.ts','lib/v6-indexeddb.ts',
+  'lib/v6-worker.ts','lib/v6-browser-engine.ts',
   'lib/docx-export.ts','server.ts','server/routes.ts','server/http-adapter.ts',
   'server/cors-policy.ts','server/v6-response.ts','server/preview-host-policy.ts',
   'server-bank/app-adapter.mjs','server-bank/position-engine.mjs',
@@ -18,7 +20,8 @@ const required=[
   'server-bank/v6/validator.mjs','server-bank/v6/diversity.mjs',
   'server-bank/ngan_hang_toan4_v6.txt',
   'server-bank/matrix_library/profiles.json','runtime-data/manifest.json',
-  'scripts/prepare-runtime.cjs','public/startup-watchdog.js',
+  'scripts/prepare-runtime.cjs','scripts/build-v6-static-bank.cjs',
+  'public/v6-bank/manifest.json','public/startup-watchdog.js',
   'firebase-applet-config.json','firestore.rules','firestore.indexes.json'
 ];
 const stat=rel=>{const full=path.resolve(root,rel);if(!full.startsWith(root+path.sep))throw Error('Invalid source file: '+rel);return fs.existsSync(full)?fs.statSync(full):null;};
